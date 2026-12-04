@@ -1,4 +1,53 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoginUseCase } from './application/login.use-case';
+import { PertenenciaService } from './application/pertenencia.service';
+import { AlumnoRepository } from './domain/alumno.repository';
+import { LoginRepository } from './domain/login.repository';
+import { Alumno } from './infrastructure/entities/alumno.entity';
+import { Cuenta } from './infrastructure/entities/cuenta.entity';
+import { Entrenador } from './infrastructure/entities/entrenador.entity';
+import { TypeOrmAlumnoRepository } from './infrastructure/repositories/typeorm-alumno.repository';
+import { TypeOrmLoginRepository } from './infrastructure/repositories/typeorm-login.repository';
+import { HashService } from './infrastructure/security/hash.service';
+import {
+  leerOpcionesJwt,
+  TokenService,
+} from './infrastructure/security/token.service';
+import { AuthController } from './presentation/auth.controller';
+import { RolesGuard } from './presentation/guards/roles.guard';
+import { TokenGuard } from './presentation/guards/token.guard';
 
-@Module({})
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Entrenador, Alumno, Cuenta]),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        leerOpcionesJwt((clave) => configService.get<string>(clave)),
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [
+    HashService,
+    TokenService,
+    { provide: LoginRepository, useClass: TypeOrmLoginRepository },
+    { provide: AlumnoRepository, useClass: TypeOrmAlumnoRepository },
+    LoginUseCase,
+    PertenenciaService,
+    // El orden importa: TokenGuard carga el usuario antes de que RolesGuard lo lea.
+    {
+      provide: APP_GUARD,
+      useClass: TokenGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
+  exports: [HashService, TokenService, PertenenciaService],
+})
 export class IdentidadModule {}

@@ -1,0 +1,105 @@
+import { ERROR_VALIDACION_POR_DEFECTO } from '../../common/domain/mensajes-error';
+import {
+  DescripcionRutinaInvalida,
+  DuracionRutinaInvalida,
+  MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA,
+  MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
+  NombreRutinaInvalido,
+} from './errors/rutina.errors';
+
+const LARGO_MAXIMO_NOMBRE = 100;
+const LARGO_MAXIMO_DESCRIPCION = 500;
+
+export const ESTADOS_PUBLICACION = ['BORRADOR', 'PUBLICADA'] as const;
+export type EstadoPublicacion = (typeof ESTADOS_PUBLICACION)[number];
+
+export class NombreRutina {
+  private constructor(public readonly valor: string) {}
+
+  static crear(valor: unknown): NombreRutina {
+    if (typeof valor !== 'string' || valor.trim().length === 0) {
+      throw new NombreRutinaInvalido();
+    }
+
+    const nombre = valor.trim();
+
+    if (nombre.length > LARGO_MAXIMO_NOMBRE) {
+      throw new NombreRutinaInvalido(MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO);
+    }
+
+    return new NombreRutina(nombre);
+  }
+}
+
+export class DescripcionRutina {
+  private constructor(public readonly valor: string) {}
+
+  static crear(valor: unknown): DescripcionRutina | null {
+    if (valor === undefined || valor === null) {
+      return null;
+    }
+
+    if (typeof valor !== 'string') {
+      throw new DescripcionRutinaInvalida(ERROR_VALIDACION_POR_DEFECTO);
+    }
+
+    const descripcion = valor.trim();
+
+    if (descripcion.length === 0) {
+      return null;
+    }
+
+    if (descripcion.length > LARGO_MAXIMO_DESCRIPCION) {
+      throw new DescripcionRutinaInvalida(
+        MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA,
+      );
+    }
+
+    return new DescripcionRutina(descripcion);
+  }
+}
+
+export class DuracionSemanas {
+  private constructor(public readonly valor: number) {}
+
+  static crear(valor: unknown): DuracionSemanas {
+    if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 1) {
+      throw new DuracionRutinaInvalida();
+    }
+
+    return new DuracionSemanas(valor);
+  }
+}
+
+export interface DatosCrearBorrador {
+  alumnoId: number;
+  nombre: unknown;
+  descripcion?: unknown;
+  duracionSemanas: unknown;
+}
+
+export class Rutina {
+  private constructor(
+    public readonly id: number | null,
+    public readonly alumnoId: number,
+    public readonly nombre: NombreRutina,
+    public readonly descripcion: DescripcionRutina | null,
+    public readonly fechaInicio: string | null,
+    public readonly fechaInicioFijada: boolean,
+    public readonly duracionSemanas: DuracionSemanas,
+    public readonly estadoPublicacion: EstadoPublicacion,
+  ) {}
+
+  static crearBorrador(datos: DatosCrearBorrador): Rutina {
+    return new Rutina(
+      null,
+      datos.alumnoId,
+      NombreRutina.crear(datos.nombre),
+      DescripcionRutina.crear(datos.descripcion),
+      null,
+      false,
+      DuracionSemanas.crear(datos.duracionSemanas),
+      'BORRADOR',
+    );
+  }
+}

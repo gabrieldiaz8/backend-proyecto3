@@ -1,0 +1,30 @@
+import { DomainError } from '../../../common/domain/domain.error';
+
+export const MENSAJE_NOMBRE_RUTINA_REQUERIDO = 'La rutina necesita un nombre.';
+export const MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO =
+  'El nombre no puede superar los 100 caracteres.';
+export const MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA =
+  'La descripción no puede superar los 500 caracteres.';
+export const MENSAJE_DURACION_RUTINA_INVALIDA =
+  'La duración debe ser de al menos 1 semana.';
+
+export class NombreRutinaInvalido extends DomainError {
+  constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
+    super('VALIDACION', mensaje);
+    this.name = 'NombreRutinaInvalido';
+  }
+}
+
+export class DescripcionRutinaInvalida extends DomainError {
+  constructor(mensaje: string = MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA) {
+    super('VALIDACION', mensaje);
+    this.name = 'DescripcionRutinaInvalida';
+  }
+}
+
+export class DuracionRutinaInvalida extends DomainError {
+  constructor(mensaje: string = MENSAJE_DURACION_RUTINA_INVALIDA) {
+    super('VALIDACION', mensaje);
+    this.name = 'DuracionRutinaInvalida';
+  }
+}

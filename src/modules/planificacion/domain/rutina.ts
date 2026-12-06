@@ -3,12 +3,14 @@ import {
   DescripcionRutinaInvalida,
   DuracionRutinaInvalida,
   MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA,
+  MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   NombreRutinaInvalido,
 } from './errors/rutina.errors';
 
 const LARGO_MAXIMO_NOMBRE = 100;
 const LARGO_MAXIMO_DESCRIPCION = 500;
+const MAX_DURACION_SEMANAS = 52;
 
 export const ESTADOS_PUBLICACION = ['BORRADOR', 'PUBLICADA'] as const;
 export type EstadoPublicacion = (typeof ESTADOS_PUBLICACION)[number];
@@ -65,6 +67,10 @@ export class DuracionSemanas {
   static crear(valor: unknown): DuracionSemanas {
     if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 1) {
       throw new DuracionRutinaInvalida();
+    }
+
+    if (valor > MAX_DURACION_SEMANAS) {
+      throw new DuracionRutinaInvalida(MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA);
     }
 
     return new DuracionSemanas(valor);

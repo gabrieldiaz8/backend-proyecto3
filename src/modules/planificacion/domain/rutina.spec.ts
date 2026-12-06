@@ -4,6 +4,7 @@ import {
   DescripcionRutinaInvalida,
   DuracionRutinaInvalida,
   MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA,
+  MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_DURACION_RUTINA_INVALIDA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   MENSAJE_NOMBRE_RUTINA_REQUERIDO,
@@ -141,7 +142,7 @@ describe('Rutina', () => {
   });
 
   describe('duración', () => {
-    it.each([1, 4, 1000])(
+    it.each([1, 4, 52])(
       'US-05: acepta la duración entera %i',
       (duracionSemanas) => {
         const rutina = crearRutina({ duracionSemanas });
@@ -166,6 +167,17 @@ describe('Rutina', () => {
         expect(error).toBeInstanceOf(DuracionRutinaInvalida);
         expect(error.tipo).toBe('VALIDACION');
         expect(error.message).toBe(MENSAJE_DURACION_RUTINA_INVALIDA);
+      },
+    );
+
+    it.each([53, 3_000_000_000])(
+      'US-05: rechaza la duración %d por superar las 52 semanas',
+      (duracionSemanas) => {
+        const error = capturarError(() => crearRutina({ duracionSemanas }));
+
+        expect(error).toBeInstanceOf(DuracionRutinaInvalida);
+        expect(error.tipo).toBe('VALIDACION');
+        expect(error.message).toBe(MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA);
       },
     );
   });

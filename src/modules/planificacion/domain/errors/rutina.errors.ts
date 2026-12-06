@@ -7,6 +7,8 @@ export const MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA =
   'La descripción no puede superar los 500 caracteres.';
 export const MENSAJE_DURACION_RUTINA_INVALIDA =
   'La duración debe ser de al menos 1 semana.';
+export const MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA =
+  'La duración no puede superar las 52 semanas.';
 
 export class NombreRutinaInvalido extends DomainError {
   constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {

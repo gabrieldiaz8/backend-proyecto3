@@ -7,9 +7,11 @@ import { RutinaRepository } from './domain/rutina.repository';
 import { IdentidadAlumnoEntrenadorAdapter } from './infrastructure/adapters/identidad-alumno-entrenador.adapter';
 import { Rutina } from './infrastructure/entities/rutina.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
+import { RutinaController } from './presentation/rutina.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Rutina]), IdentidadModule],
+  controllers: [RutinaController],
   providers: [
     CrearRutinaUseCase,
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },

@@ -1,0 +1,274 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { DataSource, In } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import {
+  ERROR_ALUMNO_REQUERIDO,
+  ERROR_SESION_REQUERIDA,
+  ERROR_SIN_ACCESO_AL_ALUMNO,
+  ERROR_SIN_PERMISO_ROL,
+  ERROR_VALIDACION_POR_DEFECTO,
+} from '../src/modules/common/domain/mensajes-error';
+import { configurarApp } from '../src/modules/common/http/configurar-app';
+import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
+import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
+import { TokenService } from '../src/modules/identidad/infrastructure/security/token.service';
+import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
+
+jest.setTimeout(30000);
+
+// No numérico, para no chocar con DNIs reales ni de la semilla.
+const PREFIJO_DNI = `r${Math.floor(Math.random() * 1_000_000)
+  .toString()
+  .padStart(6, '0')}`;
+const ID_FUERA_DE_RANGO = 2_147_483_648;
+
+describe('Rutinas (e2e)', () => {
+  let app: INestApplication<App>;
+  let dataSource: DataSource;
+  let tokenEntrenador: string;
+  let tokenAlumno: string;
+  let idAlumnoPropio: number;
+  let idAlumnoAjeno: number;
+  const idsEntrenadores: number[] = [];
+  const idsAlumnos: number[] = [];
+
+  const crearEntrenadorConAlumno = async (
+    sufijo: string,
+  ): Promise<{ idEntrenador: number; idAlumno: number }> => {
+    const entrenador = await dataSource
+      .getRepository(Entrenador)
+      .save({ nombre: 'E2E', apellido: `Entrenador ${sufijo}` });
+    idsEntrenadores.push(entrenador.id);
+
+    const alumno = await dataSource.getRepository(Alumno).save({
+      nombre: 'E2E',
+      apellido: `Alumno ${sufijo}`,
+      dni: `${PREFIJO_DNI}${sufijo}`,
+      entrenador,
+    });
+    idsAlumnos.push(alumno.id);
+
+    return { idEntrenador: entrenador.id, idAlumno: alumno.id };
+  };
+
+  const borrarRutinas = () =>
+    dataSource.getRepository(Rutina).delete({ alumnoId: In(idsAlumnos) });
+
+  const buscarRutinas = () =>
+    dataSource.getRepository(Rutina).findBy({ alumnoId: In(idsAlumnos) });
+
+  const crearCuerpo = (cambios: Record<string, unknown> = {}) => ({
+    alumno_id: idAlumnoPropio,
+    nombre: 'Hipertrofia 1',
+    descripcion: 'opcional',
+    duracion_semanas: 4,
+    ...cambios,
+  });
+
+  const post = (cuerpo: object, token?: string) => {
+    const pedido = request(app.getHttpServer()).post('/api/rutinas');
+    if (token) {
+      pedido.set('Authorization', `Bearer ${token}`);
+    }
+    return pedido.send(cuerpo);
+  };
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    configurarApp(app);
+    await app.init();
+
+    dataSource = app.get(DataSource);
+
+    const propio = await crearEntrenadorConAlumno('1');
+    const ajeno = await crearEntrenadorConAlumno('2');
+    idAlumnoPropio = propio.idAlumno;
+    idAlumnoAjeno = ajeno.idAlumno;
+
+    // El guard solo verifica el token: no hacen falta cuentas.
+    const tokenService = app.get(TokenService);
+    tokenEntrenador = tokenService.firmar({
+      sub: 900001,
+      rol: 'ENTRENADOR',
+      usuario_id: propio.idEntrenador,
+    });
+    tokenAlumno = tokenService.firmar({
+      sub: 900002,
+      rol: 'ALUMNO',
+      usuario_id: propio.idAlumno,
+    });
+  });
+
+  afterEach(async () => {
+    await borrarRutinas();
+  });
+
+  afterAll(async () => {
+    try {
+      if (dataSource?.isInitialized) {
+        await dataSource.getRepository(Alumno).delete({ id: In(idsAlumnos) });
+        await dataSource
+          .getRepository(Entrenador)
+          .delete({ id: In(idsEntrenadores) });
+      }
+    } finally {
+      await app?.close();
+    }
+  });
+
+  it('US-05: crea el borrador, responde 201 y lo guarda sin fechas', async () => {
+    const respuesta = await post(crearCuerpo(), tokenEntrenador).expect(201);
+
+    const rutinas = await buscarRutinas();
+    expect(rutinas).toHaveLength(1);
+    expect(respuesta.body).toEqual({
+      id: rutinas[0].id,
+      situacion: 'BORRADOR',
+    });
+    expect(rutinas[0]).toMatchObject({
+      alumnoId: idAlumnoPropio,
+      nombre: 'Hipertrofia 1',
+      descripcion: 'opcional',
+      fechaInicio: null,
+      fechaInicioFijada: false,
+      duracionSemanas: 4,
+      estadoPublicacion: 'BORRADOR',
+    });
+  });
+
+  it.each([
+    ['ausente', undefined],
+    ['solo espacios', '   '],
+  ])(
+    'US-05: guarda como null una descripción %s',
+    async (_caso, descripcion) => {
+      await post(crearCuerpo({ descripcion }), tokenEntrenador).expect(201);
+
+      const [rutina] = await buscarRutinas();
+      expect(rutina.descripcion).toBeNull();
+    },
+  );
+
+  it('US-05: acepta los valores máximos', async () => {
+    await post(
+      crearCuerpo({
+        nombre: 'ñ'.repeat(100),
+        descripcion: 'ñ'.repeat(500),
+        duracion_semanas: 52,
+      }),
+      tokenEntrenador,
+    ).expect(201);
+  });
+
+  it('US-05: ignora la situación y las fechas enviadas en el cuerpo', async () => {
+    const respuesta = await post(
+      crearCuerpo({
+        situacion: 'VIGENTE',
+        estado_publicacion: 'PUBLICADA',
+        fecha_inicio: '2026-12-01',
+        fecha_fin: '2026-12-28',
+        fecha_inicio_fijada: true,
+      }),
+      tokenEntrenador,
+    ).expect(201);
+
+    expect(respuesta.body).toMatchObject({ situacion: 'BORRADOR' });
+    const [rutina] = await buscarRutinas();
+    expect(rutina).toMatchObject({
+      fechaInicio: null,
+      fechaInicioFijada: false,
+      estadoPublicacion: 'BORRADOR',
+    });
+  });
+
+  it('US-05: sin token responde 401 y no guarda nada', async () => {
+    await post(crearCuerpo())
+      .expect(401)
+      .expect({ error: ERROR_SESION_REQUERIDA });
+
+    expect(await buscarRutinas()).toHaveLength(0);
+  });
+
+  it('US-05: un ALUMNO recibe 403 y no guarda nada', async () => {
+    await post(crearCuerpo(), tokenAlumno)
+      .expect(403)
+      .expect({ error: ERROR_SIN_PERMISO_ROL });
+
+    expect(await buscarRutinas()).toHaveLength(0);
+  });
+
+  it.each([
+    ['ajeno', () => idAlumnoAjeno],
+    ['inexistente', () => -1],
+    ['con id fuera de rango', () => ID_FUERA_DE_RANGO],
+  ])(
+    'US-05: un alumno %s responde 403 y no guarda nada',
+    async (_caso, obtenerId) => {
+      await post(crearCuerpo({ alumno_id: obtenerId() }), tokenEntrenador)
+        .expect(403)
+        .expect({ error: ERROR_SIN_ACCESO_AL_ALUMNO });
+
+      expect(await buscarRutinas()).toHaveLength(0);
+    },
+  );
+
+  // Los mensajes van literales para fijar el contrato de la API.
+  it.each([
+    ['alumno ausente', { alumno_id: undefined }, ERROR_ALUMNO_REQUERIDO],
+    ['alumno no numérico', { alumno_id: '3' }, ERROR_ALUMNO_REQUERIDO],
+    ['nombre ausente', { nombre: undefined }, 'La rutina necesita un nombre.'],
+    ['nombre vacío', { nombre: '' }, 'La rutina necesita un nombre.'],
+    ['nombre en blanco', { nombre: '   ' }, 'La rutina necesita un nombre.'],
+    [
+      'nombre de 101 caracteres',
+      { nombre: 'a'.repeat(101) },
+      'El nombre no puede superar los 100 caracteres.',
+    ],
+    [
+      'descripción de 501 caracteres',
+      { descripcion: 'a'.repeat(501) },
+      'La descripción no puede superar los 500 caracteres.',
+    ],
+    [
+      'descripción no string',
+      { descripcion: 123 },
+      ERROR_VALIDACION_POR_DEFECTO,
+    ],
+    [
+      'duración ausente',
+      { duracion_semanas: undefined },
+      'La duración debe ser de al menos 1 semana.',
+    ],
+    [
+      'duración 0',
+      { duracion_semanas: 0 },
+      'La duración debe ser de al menos 1 semana.',
+    ],
+    [
+      'duración decimal',
+      { duracion_semanas: 1.5 },
+      'La duración debe ser de al menos 1 semana.',
+    ],
+    [
+      'duración de 53 semanas',
+      { duracion_semanas: 53 },
+      'La duración no puede superar las 52 semanas.',
+    ],
+  ])(
+    'US-05: %s responde 422 y no guarda nada',
+    async (_caso, cambios, mensaje) => {
+      await post(crearCuerpo(cambios), tokenEntrenador)
+        .expect(422)
+        .expect({ error: mensaje });
+
+      expect(await buscarRutinas()).toHaveLength(0);
+    },
+  );
+});

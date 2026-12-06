@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
+import { DomainError } from '../../../common/domain/domain.error';
+import {
+  ERROR_CORREO_YA_EN_USO,
+  ERROR_DNI_YA_TIENE_CUENTA,
+} from '../../../common/domain/mensajes-error';
 import { Cuenta } from '../../domain/cuenta';
 import { CuentaRepository } from '../../domain/cuenta.repository';
 import { Cuenta as CuentaEntity } from '../entities/cuenta.entity';
@@ -25,8 +30,41 @@ export class TypeOrmCuentaRepository extends CuentaRepository {
   }
 
   async guardar(cuenta: Cuenta): Promise<Cuenta> {
-    const entidad = await this.repositorio.save(CuentaMapper.aEntidad(cuenta));
+    try {
+      const entidad = await this.repositorio.save(
+        CuentaMapper.aEntidad(cuenta),
+      );
 
-    return CuentaMapper.aDominio(entidad);
+      return CuentaMapper.aDominio(entidad);
+    } catch (error) {
+      if (this.esConflictoUnicidad(error)) {
+        const alumnoYaTieneCuenta =
+          cuenta.alumnoId !== null &&
+          (await this.repositorio.exists({
+            where: { alumno: { id: cuenta.alumnoId } },
+          }));
+
+        throw new DomainError(
+          'VALIDACION',
+          alumnoYaTieneCuenta
+            ? ERROR_DNI_YA_TIENE_CUENTA
+            : ERROR_CORREO_YA_EN_USO,
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  private esConflictoUnicidad(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) {
+      return false;
+    }
+
+    const driverError = (
+      error as QueryFailedError & { driverError?: { code?: unknown } }
+    ).driverError;
+
+    return driverError?.code === '23505';
   }
 }

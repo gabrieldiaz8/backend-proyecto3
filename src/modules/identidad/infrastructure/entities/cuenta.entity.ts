@@ -6,6 +6,7 @@ import {
   ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 import { Alumno } from './alumno.entity';
 import { Entrenador } from './entrenador.entity';
@@ -14,6 +15,8 @@ export const ROLES_CUENTA = ['ENTRENADOR', 'ALUMNO'] as const;
 export type RolCuenta = (typeof ROLES_CUENTA)[number];
 
 @Entity({ name: 'cuenta' })
+@Unique('UQ_cuenta_correo', ['correo'])
+@Unique('UQ_cuenta_alumno', ['alumno'])
 @Check('CHK_cuenta_rol', `"rol" IN ('ENTRENADOR', 'ALUMNO')`)
 @Check(
   'CHK_cuenta_vinculo',
@@ -23,7 +26,7 @@ export class Cuenta {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ type: 'varchar', length: 254, unique: true })
+  @Column({ type: 'varchar', length: 254 })
   correo: string;
 
   @Column({ name: 'contrasena_hash', type: 'varchar', length: 255 })

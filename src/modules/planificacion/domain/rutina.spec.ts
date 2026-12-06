@@ -60,6 +60,31 @@ describe('Rutina', () => {
     });
   });
 
+  describe('reconstituir', () => {
+    it('US-05: rearma una rutina guardada con todos sus datos', () => {
+      const rutina = Rutina.reconstituir({
+        id: 12,
+        alumnoId: ALUMNO_ID,
+        nombre: 'Hipertrofia 1',
+        descripcion: null,
+        fechaInicio: '2026-12-01',
+        fechaInicioFijada: true,
+        duracionSemanas: DURACION_VALIDA,
+        estadoPublicacion: 'PUBLICADA',
+      });
+
+      expect(rutina).toBeInstanceOf(Rutina);
+      expect(rutina.id).toBe(12);
+      expect(rutina.alumnoId).toBe(ALUMNO_ID);
+      expect(rutina.nombre.valor).toBe('Hipertrofia 1');
+      expect(rutina.descripcion).toBeNull();
+      expect(rutina.fechaInicio).toBe('2026-12-01');
+      expect(rutina.fechaInicioFijada).toBe(true);
+      expect(rutina.duracionSemanas.valor).toBe(DURACION_VALIDA);
+      expect(rutina.estadoPublicacion).toBe('PUBLICADA');
+    });
+  });
+
   describe('nombre', () => {
     it.each([
       ['ausente', undefined],

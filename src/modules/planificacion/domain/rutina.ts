@@ -84,6 +84,17 @@ export interface DatosCrearBorrador {
   duracionSemanas: unknown;
 }
 
+export interface DatosReconstituirRutina {
+  id: number;
+  alumnoId: number;
+  nombre: string;
+  descripcion: string | null;
+  fechaInicio: string | null;
+  fechaInicioFijada: boolean;
+  duracionSemanas: number;
+  estadoPublicacion: EstadoPublicacion;
+}
+
 export class Rutina {
   private constructor(
     public readonly id: number | null,
@@ -106,6 +117,20 @@ export class Rutina {
       false,
       DuracionSemanas.crear(datos.duracionSemanas),
       'BORRADOR',
+    );
+  }
+
+  // Rearma una rutina ya guardada. Para crear una nueva, usar crearBorrador.
+  static reconstituir(datos: DatosReconstituirRutina): Rutina {
+    return new Rutina(
+      datos.id,
+      datos.alumnoId,
+      NombreRutina.crear(datos.nombre),
+      DescripcionRutina.crear(datos.descripcion),
+      datos.fechaInicio,
+      datos.fechaInicioFijada,
+      DuracionSemanas.crear(datos.duracionSemanas),
+      datos.estadoPublicacion,
     );
   }
 }

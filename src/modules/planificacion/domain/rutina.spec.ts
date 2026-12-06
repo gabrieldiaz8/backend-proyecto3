@@ -8,7 +8,9 @@ import {
   MENSAJE_DURACION_RUTINA_INVALIDA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   MENSAJE_NOMBRE_RUTINA_REQUERIDO,
+  MENSAJE_RUTINA_FINALIZADA,
   NombreRutinaInvalido,
+  RutinaFinalizada,
 } from './errors/rutina.errors';
 import { Rutina } from './rutina';
 
@@ -22,6 +24,21 @@ const crearRutina = (cambios: Record<string, unknown> = {}): Rutina =>
     descripcion: 'opcional',
     duracionSemanas: DURACION_VALIDA,
     ...cambios,
+  });
+
+const crearPublicada = (
+  fechaInicio: string,
+  duracionSemanas = DURACION_VALIDA,
+): Rutina =>
+  Rutina.reconstituir({
+    id: 12,
+    alumnoId: ALUMNO_ID,
+    nombre: 'Hipertrofia 1',
+    descripcion: null,
+    fechaInicio,
+    fechaInicioFijada: false,
+    duracionSemanas,
+    estadoPublicacion: 'PUBLICADA',
   });
 
 const capturarError = (fn: () => unknown): DomainError => {
@@ -82,6 +99,98 @@ describe('Rutina', () => {
       expect(rutina.fechaInicioFijada).toBe(true);
       expect(rutina.duracionSemanas.valor).toBe(DURACION_VALIDA);
       expect(rutina.estadoPublicacion).toBe('PUBLICADA');
+    });
+
+    it.each([
+      ['un borrador con fecha de inicio', 'BORRADOR', '2026-12-01'],
+      ['una publicada sin fecha de inicio', 'PUBLICADA', null],
+    ] as const)(
+      'US-06: rechaza %s',
+      (_caso, estadoPublicacion, fechaInicio) => {
+        expect(() =>
+          Rutina.reconstituir({
+            id: 12,
+            alumnoId: ALUMNO_ID,
+            nombre: 'Hipertrofia 1',
+            descripcion: null,
+            fechaInicio,
+            fechaInicioFijada: false,
+            duracionSemanas: DURACION_VALIDA,
+            estadoPublicacion,
+          }),
+        ).toThrow('Rutina inválida');
+      },
+    );
+  });
+
+  describe('fechaFin', () => {
+    it.each([
+      ['el ejemplo del contrato', '2026-12-01', 4, '2026-12-28'],
+      ['una sola semana', '2026-12-01', 1, '2026-12-07'],
+      ['un cambio de año', '2026-12-15', 4, '2027-01-11'],
+      ['un año bisiesto', '2028-02-26', 1, '2028-03-03'],
+      ['la duración máxima', '2026-01-01', 52, '2026-12-30'],
+    ])(
+      'US-06: calcula la fecha de fin con %s',
+      (_caso, fechaInicio, duracionSemanas, esperada) => {
+        expect(crearPublicada(fechaInicio, duracionSemanas).fechaFin()).toBe(
+          esperada,
+        );
+      },
+    );
+
+    it('US-06: un borrador no tiene fecha de fin', () => {
+      expect(crearRutina().fechaFin()).toBeNull();
+    });
+  });
+
+  describe('situacion', () => {
+    it.each([
+      ['la fecha anterior al inicio', '2026-11-30', 'FUTURA'],
+      ['la fecha de inicio', '2026-12-01', 'VIGENTE'],
+      ['la fecha de fin', '2026-12-28', 'VIGENTE'],
+      ['la fecha posterior al fin', '2026-12-29', 'FINALIZADA'],
+    ])('US-06: en %s (%s) está %s', (_caso, hoy, esperada) => {
+      expect(crearPublicada('2026-12-01').situacion(hoy)).toBe(esperada);
+    });
+
+    it('US-06: un borrador siempre está en BORRADOR', () => {
+      expect(crearRutina().situacion('2026-12-01')).toBe('BORRADOR');
+    });
+  });
+
+  describe('semanaDe', () => {
+    it.each([
+      ['2026-12-01', 1],
+      ['2026-12-07', 1],
+      ['2026-12-08', 2],
+      ['2026-12-28', 4],
+    ])('US-06: la fecha %s corresponde a la semana %i', (fecha, semana) => {
+      expect(crearPublicada('2026-12-01').semanaDe(fecha)).toBe(semana);
+    });
+
+    it('US-06: un borrador no tiene semana para una fecha', () => {
+      expect(crearRutina().semanaDe('2026-12-01')).toBeNull();
+    });
+  });
+
+  describe('asegurarEditable', () => {
+    it('US-06: rechaza una rutina finalizada con el mensaje del contrato', () => {
+      const error = capturarError(() =>
+        crearPublicada('2026-12-01').asegurarEditable('2026-12-29'),
+      );
+
+      expect(error).toBeInstanceOf(RutinaFinalizada);
+      expect(error.tipo).toBe('VALIDACION');
+      expect(error.message).toBe(MENSAJE_RUTINA_FINALIZADA);
+    });
+
+    it.each([
+      ['borrador', () => crearRutina(), '2026-12-29'],
+      ['futura', () => crearPublicada('2026-12-01'), '2026-11-30'],
+      ['vigente', () => crearPublicada('2026-12-01'), '2026-12-28'],
+    ])('US-06: acepta una rutina en situación %s', (_caso, crear, hoy) => {
+      expect(() => crear().asegurarEditable(hoy)).not.toThrow();
     });
   });
 

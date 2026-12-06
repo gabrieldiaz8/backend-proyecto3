@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CrearCuentaFactory } from './application/crear-cuenta.factory';
 import { CrearCuentaUseCase } from './application/crear-cuenta.use-case';
 import { CrearCuentaValidator } from './application/crear-cuenta.validator';
+import { AlumnosQueryService } from './application/alumnos-query.service';
 import { LoginUseCase } from './application/login.use-case';
 import { PertenenciaService } from './application/pertenencia.service';
 import { AlumnoRepository } from './domain/alumno.repository';
@@ -22,6 +23,7 @@ import {
   leerOpcionesJwt,
   TokenService,
 } from './infrastructure/security/token.service';
+import { AlumnosController } from './presentation/alumnos.controller';
 import { AuthController } from './presentation/auth.controller';
 import { CuentasController } from './presentation/cuentas.controller';
 import { RolesGuard } from './presentation/guards/roles.guard';
@@ -36,7 +38,7 @@ import { TokenGuard } from './presentation/guards/token.guard';
         leerOpcionesJwt((clave) => configService.get<string>(clave)),
     }),
   ],
-  controllers: [AuthController, CuentasController],
+  controllers: [AuthController, CuentasController, AlumnosController],
   providers: [
     HashService,
     TokenService,
@@ -47,6 +49,7 @@ import { TokenGuard } from './presentation/guards/token.guard';
     CrearCuentaValidator,
     CrearCuentaFactory,
     CrearCuentaUseCase,
+    AlumnosQueryService,
     PertenenciaService,
     // El orden importa: TokenGuard carga el usuario antes de que RolesGuard lo lea.
     {

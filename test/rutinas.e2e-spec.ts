@@ -15,6 +15,7 @@ import { configurarApp } from '../src/modules/common/http/configurar-app';
 import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
 import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
 import { TokenService } from '../src/modules/identidad/infrastructure/security/token.service';
+import { RutinaRepository } from '../src/modules/planificacion/domain/rutina.repository';
 import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
 
 jest.setTimeout(30000);
@@ -218,6 +219,49 @@ describe('Rutinas (e2e)', () => {
       expect(await buscarRutinas()).toHaveLength(0);
     },
   );
+
+  it('US-03: buscarPorAlumno trae solo las del alumno, con borradores al final', async () => {
+    const insertar = async (
+      nombre: string,
+      alumnoId: number,
+      fechaInicio: string | null,
+    ) =>
+      dataSource.getRepository(Rutina).save({
+        alumnoId,
+        nombre,
+        fechaInicio,
+        duracionSemanas: 4,
+        estadoPublicacion: fechaInicio === null ? 'BORRADOR' : 'PUBLICADA',
+      });
+    await insertar('Borrador viejo', idAlumnoPropio, null);
+    await insertar('Anterior', idAlumnoPropio, '2026-10-01');
+    await insertar('Borrador nuevo', idAlumnoPropio, null);
+    await insertar('Última', idAlumnoPropio, '2026-12-01');
+    await insertar('Ajena', idAlumnoAjeno, '2026-11-01');
+
+    const rutinas = await app
+      .get(RutinaRepository)
+      .buscarPorAlumno(idAlumnoPropio);
+
+    expect(
+      rutinas.map((rutina) => [
+        rutina.nombre.valor,
+        rutina.estadoPublicacion,
+        rutina.fechaInicio,
+      ]),
+    ).toEqual([
+      ['Última', 'PUBLICADA', '2026-12-01'],
+      ['Anterior', 'PUBLICADA', '2026-10-01'],
+      ['Borrador nuevo', 'BORRADOR', null],
+      ['Borrador viejo', 'BORRADOR', null],
+    ]);
+  });
+
+  it('US-03: buscarPorAlumno devuelve una lista vacía si no hay rutinas', async () => {
+    expect(
+      await app.get(RutinaRepository).buscarPorAlumno(idAlumnoPropio),
+    ).toEqual([]);
+  });
 
   // Los mensajes van literales para fijar el contrato de la API.
   it.each([

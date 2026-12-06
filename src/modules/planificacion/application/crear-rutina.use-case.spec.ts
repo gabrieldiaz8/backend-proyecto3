@@ -40,6 +40,10 @@ class RutinaRepositoryFalso extends RutinaRepository {
     this.guardadas.push(rutina);
     return Promise.resolve({ ...rutina, id: RUTINA_ID } as RutinaGuardada);
   }
+
+  buscarPorAlumno(): Promise<RutinaGuardada[]> {
+    return Promise.resolve([]);
+  }
 }
 
 const crearEscenario = () => {

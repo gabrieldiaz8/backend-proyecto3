@@ -1,5 +1,12 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import type { EstadoPublicacion } from '../../domain/rutina';
+import { DiaEntrenamiento } from './dia-entrenamiento.entity';
 
 @Entity({ name: 'rutina' })
 @Check(
@@ -31,4 +38,9 @@ export class Rutina {
 
   @Column({ name: 'estado_publicacion', type: 'varchar', length: 20 })
   estadoPublicacion: EstadoPublicacion;
+
+  @OneToMany(() => DiaEntrenamiento, (dia) => dia.rutina, {
+    cascade: ['insert', 'update'],
+  })
+  dias: DiaEntrenamiento[];
 }

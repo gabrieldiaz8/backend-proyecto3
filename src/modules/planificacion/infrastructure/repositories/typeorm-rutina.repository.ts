@@ -27,6 +27,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
   async buscarPorAlumno(alumnoId: number): Promise<RutinaGuardada[]> {
     const entidades = await this.repositorio.find({
       where: { alumnoId },
+      relations: { dias: { ejercicios: true } },
       order: {
         fechaInicio: { direction: 'DESC', nulls: 'LAST' },
         id: 'DESC',

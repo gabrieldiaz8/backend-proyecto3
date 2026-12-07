@@ -1,0 +1,41 @@
+import { DomainError } from '../../../common/domain/domain.error';
+
+export const MENSAJE_NOMBRE_RUTINA_REQUERIDO = 'La rutina necesita un nombre.';
+export const MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO =
+  'El nombre no puede superar los 100 caracteres.';
+export const MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA =
+  'La descripción no puede superar los 500 caracteres.';
+export const MENSAJE_DURACION_RUTINA_INVALIDA =
+  'La duración debe ser de al menos 1 semana.';
+export const MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA =
+  'La duración no puede superar las 52 semanas.';
+export const MENSAJE_RUTINA_FINALIZADA =
+  'No se puede modificar una rutina finalizada.';
+
+export class NombreRutinaInvalido extends DomainError {
+  constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
+    super('VALIDACION', mensaje);
+    this.name = 'NombreRutinaInvalido';
+  }
+}
+
+export class DescripcionRutinaInvalida extends DomainError {
+  constructor(mensaje: string = MENSAJE_DESCRIPCION_RUTINA_DEMASIADO_LARGA) {
+    super('VALIDACION', mensaje);
+    this.name = 'DescripcionRutinaInvalida';
+  }
+}
+
+export class DuracionRutinaInvalida extends DomainError {
+  constructor(mensaje: string = MENSAJE_DURACION_RUTINA_INVALIDA) {
+    super('VALIDACION', mensaje);
+    this.name = 'DuracionRutinaInvalida';
+  }
+}
+
+export class RutinaFinalizada extends DomainError {
+  constructor() {
+    super('VALIDACION', MENSAJE_RUTINA_FINALIZADA);
+    this.name = 'RutinaFinalizada';
+  }
+}

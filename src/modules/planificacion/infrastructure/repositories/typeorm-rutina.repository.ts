@@ -1,0 +1,39 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Rutina } from '../../domain/rutina';
+import {
+  RutinaGuardada,
+  RutinaRepository,
+} from '../../domain/rutina.repository';
+import { Rutina as RutinaEntity } from '../entities/rutina.entity';
+import { RutinaMapper } from '../mappers/rutina.mapper';
+
+@Injectable()
+export class TypeOrmRutinaRepository extends RutinaRepository {
+  constructor(
+    @InjectRepository(RutinaEntity)
+    private readonly repositorio: Repository<RutinaEntity>,
+  ) {
+    super();
+  }
+
+  async guardar(rutina: Rutina): Promise<RutinaGuardada> {
+    const entidad = await this.repositorio.save(RutinaMapper.aEntidad(rutina));
+
+    return RutinaMapper.aDominio(entidad);
+  }
+
+  async buscarPorAlumno(alumnoId: number): Promise<RutinaGuardada[]> {
+    const entidades = await this.repositorio.find({
+      where: { alumnoId },
+      relations: { dias: { ejercicios: true } },
+      order: {
+        fechaInicio: { direction: 'DESC', nulls: 'LAST' },
+        id: 'DESC',
+      },
+    });
+
+    return entidades.map((entidad) => RutinaMapper.aDominio(entidad));
+  }
+}

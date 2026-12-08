@@ -17,6 +17,9 @@ describe('ListarRegistrosService', () => {
   let listarPorAlumno: jest.MockedFunction<
     RegistrosLecturaPort['listarPorAlumno']
   >;
+  let obtenerDetalle: jest.MockedFunction<
+    RegistrosLecturaPort['obtenerDetalle']
+  >;
   let obtenerNombresDeDias: jest.MockedFunction<
     NombresPlanificacionPort['obtenerNombresDeDias']
   >;
@@ -28,13 +31,18 @@ describe('ListarRegistrosService', () => {
     validarAcceso = new ValidarAccesoAlumnoService({ esAlumnoDe });
     listarPorAlumno = jest.fn();
     listarPorAlumno.mockResolvedValue([]);
+    obtenerDetalle = jest.fn();
     obtenerNombresDeDias = jest.fn();
     obtenerNombresDeDias.mockResolvedValue([]);
     servicio = new ListarRegistrosService(
       validarAcceso,
-      { listarPorAlumno },
+      { listarPorAlumno, obtenerDetalle },
       { obtenerNombresDeDias },
     );
+  });
+
+  afterEach(() => {
+    expect(obtenerDetalle).not.toHaveBeenCalled();
   });
 
   it('consulta los registros del alumno asociado al entrenador', async () => {

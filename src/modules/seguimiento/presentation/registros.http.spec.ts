@@ -34,6 +34,9 @@ describe('Registros HTTP', () => {
   const listarPorAlumno: jest.MockedFunction<
     RegistrosLecturaPort['listarPorAlumno']
   > = jest.fn();
+  const obtenerDetalle: jest.MockedFunction<
+    RegistrosLecturaPort['obtenerDetalle']
+  > = jest.fn();
   const obtenerNombresDeDias: jest.MockedFunction<
     NombresPlanificacionPort['obtenerNombresDeDias']
   > = jest.fn();
@@ -51,7 +54,13 @@ describe('Registros HTTP', () => {
         ListarRegistrosService,
         ValidarAccesoAlumnoService,
         { provide: RELACION_ENTRENADOR_ALUMNO_PORT, useValue: { esAlumnoDe } },
-        { provide: REGISTROS_LECTURA_PORT, useValue: { listarPorAlumno } },
+        {
+          provide: REGISTROS_LECTURA_PORT,
+          useValue: {
+            listarPorAlumno,
+            obtenerDetalle,
+          } satisfies RegistrosLecturaPort,
+        },
         {
           provide: NOMBRES_PLANIFICACION_PORT,
           useValue: { obtenerNombresDeDias },
@@ -69,7 +78,12 @@ describe('Registros HTTP', () => {
   beforeEach(() => {
     esAlumnoDe.mockReset().mockResolvedValue(true);
     listarPorAlumno.mockReset().mockResolvedValue([]);
+    obtenerDetalle.mockReset();
     obtenerNombresDeDias.mockReset().mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    expect(obtenerDetalle).not.toHaveBeenCalled();
   });
 
   afterAll(async () => {

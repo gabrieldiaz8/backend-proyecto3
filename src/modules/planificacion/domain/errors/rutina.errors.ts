@@ -1,4 +1,5 @@
 import { DomainError } from '../../../common/domain/domain.error';
+import { ERROR_VALIDACION_POR_DEFECTO } from '../../../common/domain/mensajes-error';
 
 export const MENSAJE_NOMBRE_RUTINA_REQUERIDO = 'La rutina necesita un nombre.';
 export const MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO =
@@ -11,6 +12,8 @@ export const MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA =
   'La duración no puede superar las 52 semanas.';
 export const MENSAJE_RUTINA_FINALIZADA =
   'No se puede modificar una rutina finalizada.';
+export const MENSAJE_RUTINA_SIN_EJERCICIOS =
+  'La rutina no tiene ejercicios.';
 
 export class NombreRutinaInvalido extends DomainError {
   constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
@@ -37,5 +40,19 @@ export class RutinaFinalizada extends DomainError {
   constructor() {
     super('VALIDACION', MENSAJE_RUTINA_FINALIZADA);
     this.name = 'RutinaFinalizada';
+  }
+}
+
+export class RutinaSinEjercicios extends DomainError {
+  constructor() {
+    super('VALIDACION', MENSAJE_RUTINA_SIN_EJERCICIOS);
+    this.name = 'RutinaSinEjercicios';
+  }
+}
+
+export class RutinaNoEsBorrador extends DomainError {
+  constructor() {
+    super('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
+    this.name = 'RutinaNoEsBorrador';
   }
 }

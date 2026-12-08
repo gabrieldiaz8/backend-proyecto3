@@ -12,6 +12,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "typeorm": "node --env-file=.env -r ts-node/register ./node_modules/typeorm/cli.js",
     "seed": "node --env-file=.env -r ts-node/register src/seed/seed.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",

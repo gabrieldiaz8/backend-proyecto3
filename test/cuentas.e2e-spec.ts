@@ -316,7 +316,6 @@ describe('Cuentas (e2e)', () => {
     ['DNI de 6 dígitos', { email: correoDe('inv-dni-corto'), dni: '123456' }],
   ])('US-24: rechaza datos inválidos (%s)', async (_caso, parcial) => {
     const cuerpo = {
-      email: correoDe('dato-invalido'),
       password: CONTRASENA,
       dni: alumnoDatosInvalidos.dni,
       ...parcial,

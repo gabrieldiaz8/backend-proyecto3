@@ -1,6 +1,6 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { DomainError } from '../../../common/domain/domain.error';
 import { ERROR_SESION_REQUERIDA } from '../../../common/domain/mensajes-error';
 import {
@@ -26,7 +26,9 @@ const PAYLOAD_ALUMNO: PayloadToken = {
   usuario_id: 20,
 };
 
-const crearTokenService = (expiresIn = '1h'): TokenService =>
+const crearTokenService = (
+  expiresIn: JwtSignOptions['expiresIn'] = '1h',
+): TokenService =>
   new TokenService(
     new JwtService({
       secret: SECRETO,

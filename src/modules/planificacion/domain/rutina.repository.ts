@@ -4,6 +4,7 @@ export type RutinaGuardada = Rutina & { readonly id: number };
 
 export abstract class RutinaRepository {
   abstract guardar(rutina: Rutina): Promise<RutinaGuardada>;
+  abstract buscarPorId(id: number): Promise<RutinaGuardada | null>;
   // Incluye borradores. Ordena por fecha de inicio descendente, con los
   // borradores al final; a igual fecha, primero la última creada.
   abstract buscarPorAlumno(alumnoId: number): Promise<RutinaGuardada[]>;

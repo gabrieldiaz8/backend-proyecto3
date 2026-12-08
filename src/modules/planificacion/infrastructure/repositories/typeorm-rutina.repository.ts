@@ -36,4 +36,19 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
 
     return entidades.map((entidad) => RutinaMapper.aDominio(entidad));
   }
+
+  async buscarPublicadasPorAlumno(
+    alumnoId: number,
+  ): Promise<RutinaGuardada[]> {
+    const entidades = await this.repositorio.find({
+      where: { alumnoId, estadoPublicacion: 'PUBLICADA' },
+      relations: { dias: { ejercicios: true } },
+      order: {
+        fechaInicio: { direction: 'DESC', nulls: 'LAST' },
+        id: 'DESC',
+      },
+    });
+
+    return entidades.map((entidad) => RutinaMapper.aDominio(entidad));
+  }
 }

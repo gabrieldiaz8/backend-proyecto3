@@ -44,6 +44,10 @@ class RutinaRepositoryFalso extends RutinaRepository {
   buscarPorAlumno(): Promise<RutinaGuardada[]> {
     return Promise.resolve([]);
   }
+
+  buscarPublicadasPorAlumno(): Promise<RutinaGuardada[]> {
+    return Promise.resolve([]);
+  }
 }
 
 const crearEscenario = () => {

@@ -1,4 +1,12 @@
-import { Body, Controller, Param, ParseIntPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+} from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
 import { ERROR_SIN_PERMISO_ROL } from '../../common/domain/mensajes-error';
 import { Roles } from '../../identidad/presentation/decorators/roles.decorator';
@@ -42,6 +50,7 @@ export class RutinaController {
   }
 
   @Post(':id/publicar')
+  @HttpCode(HttpStatus.OK)
   publicar(
     @UsuarioAutenticado() usuario: UsuarioAutenticado,
     @Param('id', ParseIntPipe) id: number,

@@ -1,10 +1,13 @@
 import { DomainError } from '../../common/domain/domain.error';
 import {
   ERROR_ALUMNO_REQUERIDO,
+  ERROR_REGISTRO_NO_EXISTE,
+  ERROR_SIN_ACCESO_AL_ALUMNO,
   ERROR_VALIDACION_POR_DEFECTO,
 } from '../../common/domain/mensajes-error';
 import type { UsuarioAutenticado } from '../../identidad/presentation/decorators/usuario-autenticado.decorator';
 import type { ListarRegistrosService } from '../application/listar-registros.service';
+import type { ObtenerDetalleRegistroService } from '../application/obtener-detalle-registro.service';
 import { RegistrosController } from './registros.controller';
 
 const ENTRENADOR: UsuarioAutenticado = {
@@ -45,12 +48,14 @@ const CONSULTAS_INVALIDAS: Record<string, unknown>[] = [
 
 describe('RegistrosController', () => {
   let listar: jest.MockedFunction<ListarRegistrosService['listar']>;
+  let obtener: jest.MockedFunction<ObtenerDetalleRegistroService['obtener']>;
   let controlador: RegistrosController;
 
   beforeEach(() => {
     listar = jest.fn();
     listar.mockResolvedValue([]);
-    controlador = new RegistrosController({ listar });
+    obtener = jest.fn();
+    controlador = new RegistrosController({ listar }, { obtener });
   });
 
   it.each([
@@ -124,5 +129,146 @@ describe('RegistrosController', () => {
     listar.mockRejectedValue(error);
 
     await expect(controlador.listar(ALUMNO, {})).rejects.toBe(error);
+  });
+
+  describe('obtenerDetalle', () => {
+    const DETALLE = {
+      id: 42,
+      fecha: '2026-12-07',
+      dia: { id: 3, nombre: null },
+      rutinaNombre: null,
+      observacionGeneral: null,
+      ejercicios: [
+        {
+          ejercicioRutinaId: 9,
+          ejercicio: { id: 6, nombre: 'Sentadilla', grupoMuscular: 'Piernas' },
+          observacion: 'Controlar el descenso',
+          plan: {
+            semana: 2,
+            rir: null,
+            series: [{ numero: 1, repeticiones: 8, datoInterno: true }],
+          },
+          series: [
+            { numero: 2, peso: 0, repeticiones: 10 },
+            { numero: 3, peso: null, repeticiones: null },
+          ],
+        },
+        {
+          ejercicioRutinaId: 3,
+          ejercicio: { id: 7, nombre: null },
+          observacion: null,
+          plan: null,
+          series: [],
+        },
+        {
+          ejercicioRutinaId: 4,
+          ejercicio: { id: 8, nombre: 'Press' },
+          observacion: null,
+          plan: { semana: 2, rir: 0, series: [] },
+          series: [],
+        },
+      ],
+      alumnoId: 20,
+    };
+
+    afterEach(() => {
+      expect(listar).not.toHaveBeenCalled();
+    });
+
+    it.each([ENTRENADOR, ALUMNO])(
+      'delega el usuario y el id numérico para $rol',
+      async (usuario) => {
+        obtener.mockResolvedValue(DETALLE);
+
+        await controlador.obtenerDetalle(usuario, '0042');
+
+        expect(obtener).toHaveBeenCalledTimes(1);
+        expect(obtener).toHaveBeenCalledWith(usuario, 42);
+      },
+    );
+
+    it.each([
+      '0',
+      '-1',
+      '1.5',
+      '',
+      ' ',
+      '42 ',
+      '42\n',
+      '42abc',
+      '1e2',
+      '0x2a',
+      'NaN',
+      'Infinity',
+      '9007199254740992',
+    ])('rechaza el id inválido %p sin delegar', async (id) => {
+      const resultado = controlador.obtenerDetalle(ENTRENADOR, id);
+
+      await expect(resultado).rejects.toBeInstanceOf(DomainError);
+      await expect(resultado).rejects.toMatchObject({
+        tipo: 'VALIDACION',
+        message: ERROR_VALIDACION_POR_DEFECTO,
+      });
+      expect(obtener).not.toHaveBeenCalled();
+    });
+
+    it('mapea el contrato HTTP y conserva el historial sin modificar la entrada', async () => {
+      const detalle = structuredClone(DETALLE);
+      obtener.mockResolvedValue(detalle);
+
+      await expect(
+        controlador.obtenerDetalle(ALUMNO, '42'),
+      ).resolves.toStrictEqual({
+        id: 42,
+        fecha: '2026-12-07',
+        dia: { id: 3, nombre: null },
+        rutina_nombre: null,
+        observacion_general: null,
+        ejercicios: [
+          {
+            ejercicio_rutina_id: 9,
+            ejercicio: { id: 6, nombre: 'Sentadilla' },
+            observacion: 'Controlar el descenso',
+            plan: {
+              semana: 2,
+              rir: null,
+              series: [{ numero: 1, repeticiones: 8 }],
+            },
+            series: [
+              { numero: 2, peso: 0, repeticiones: 10 },
+              { numero: 3, peso: null, repeticiones: null },
+            ],
+          },
+          {
+            ejercicio_rutina_id: 3,
+            ejercicio: { id: 7, nombre: null },
+            observacion: null,
+            plan: null,
+            series: [],
+          },
+          {
+            ejercicio_rutina_id: 4,
+            ejercicio: { id: 8, nombre: 'Press' },
+            observacion: null,
+            plan: { semana: 2, rir: 0, series: [] },
+            series: [],
+          },
+        ],
+      });
+      expect(detalle).toStrictEqual(DETALLE);
+    });
+
+    it.each([
+      new DomainError('NO_ENCONTRADO', ERROR_REGISTRO_NO_EXISTE),
+      new DomainError('SIN_PERMISO', ERROR_SIN_ACCESO_AL_ALUMNO),
+      new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO),
+      new Error('falló la consulta de detalle'),
+    ])('propaga sin cambios el error %s del servicio', async (error) => {
+      obtener.mockRejectedValue(error);
+
+      await expect(controlador.obtenerDetalle(ALUMNO, '42')).rejects.toBe(
+        error,
+      );
+    });
   });
 });

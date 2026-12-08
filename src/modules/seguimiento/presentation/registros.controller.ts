@@ -1,9 +1,11 @@
-import { Controller, Get, Inject, Query } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
 import { ERROR_VALIDACION_POR_DEFECTO } from '../../common/domain/mensajes-error';
 import { Roles } from '../../identidad/presentation/decorators/roles.decorator';
 import { UsuarioAutenticado } from '../../identidad/presentation/decorators/usuario-autenticado.decorator';
 import { ListarRegistrosService } from '../application/listar-registros.service';
+import { ObtenerDetalleRegistroService } from '../application/obtener-detalle-registro.service';
+import type { RegistroDetalleResponseDto } from './dto/registro-detalle-response.dto';
 import type { RegistroListadoResponseDto } from './dto/registro-listado-response.dto';
 
 function leerAlumnoId(consulta: Record<string, unknown>): number | undefined {
@@ -17,16 +19,20 @@ function leerAlumnoId(consulta: Record<string, unknown>): number | undefined {
     return undefined;
   }
 
+  return leerIdPositivo(valor);
+}
+
+function leerIdPositivo(valor: unknown): number {
   if (typeof valor !== 'string' || valor.length === 0 || /[^0-9]/.test(valor)) {
     throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
   }
 
-  const alumnoId = Number(valor);
-  if (!Number.isSafeInteger(alumnoId) || alumnoId <= 0) {
+  const id = Number(valor);
+  if (!Number.isSafeInteger(id) || id <= 0) {
     throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
   }
 
-  return alumnoId;
+  return id;
 }
 
 @Controller('registros')
@@ -35,6 +41,11 @@ export class RegistrosController {
   constructor(
     @Inject(ListarRegistrosService)
     private readonly listarRegistros: Pick<ListarRegistrosService, 'listar'>,
+    @Inject(ObtenerDetalleRegistroService)
+    private readonly consultarDetalle: Pick<
+      ObtenerDetalleRegistroService,
+      'obtener'
+    >,
   ) {}
 
   @Get()
@@ -53,5 +64,47 @@ export class RegistrosController {
       dia_nombre: diaNombre,
       rutina_nombre: rutinaNombre,
     }));
+  }
+
+  @Get(':id')
+  async obtenerDetalle(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+  ): Promise<RegistroDetalleResponseDto> {
+    const registro = await this.consultarDetalle.obtener(
+      usuario,
+      leerIdPositivo(id),
+    );
+
+    return {
+      id: registro.id,
+      fecha: registro.fecha,
+      dia: { id: registro.dia.id, nombre: registro.dia.nombre },
+      rutina_nombre: registro.rutinaNombre,
+      observacion_general: registro.observacionGeneral,
+      ejercicios: registro.ejercicios.map(
+        ({ ejercicioRutinaId, ejercicio, observacion, plan, series }) => ({
+          ejercicio_rutina_id: ejercicioRutinaId,
+          ejercicio: { id: ejercicio.id, nombre: ejercicio.nombre },
+          observacion,
+          plan:
+            plan === null
+              ? null
+              : {
+                  semana: plan.semana,
+                  rir: plan.rir,
+                  series: plan.series.map(({ numero, repeticiones }) => ({
+                    numero,
+                    repeticiones,
+                  })),
+                },
+          series: series.map(({ numero, peso, repeticiones }) => ({
+            numero,
+            peso,
+            repeticiones,
+          })),
+        }),
+      ),
+    };
   }
 }

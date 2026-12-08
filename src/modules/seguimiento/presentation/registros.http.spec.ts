@@ -15,6 +15,7 @@ import { TokenService } from '../../identidad/infrastructure/security/token.serv
 import { RolesGuard } from '../../identidad/presentation/guards/roles.guard';
 import { TokenGuard } from '../../identidad/presentation/guards/token.guard';
 import { ListarRegistrosService } from '../application/listar-registros.service';
+import { ObtenerDetalleRegistroService } from '../application/obtener-detalle-registro.service';
 import { NOMBRES_PLANIFICACION_PORT } from '../application/ports/nombres-planificacion.port';
 import type { NombresPlanificacionPort } from '../application/ports/nombres-planificacion.port';
 import { REGISTROS_LECTURA_PORT } from '../application/ports/registros-lectura.port';
@@ -25,6 +26,8 @@ import { ValidarAccesoAlumnoService } from '../application/validar-acceso-alumno
 import { RegistrosController } from './registros.controller';
 
 describe('Registros HTTP', () => {
+  const obtener: jest.MockedFunction<ObtenerDetalleRegistroService['obtener']> =
+    jest.fn();
   let app: INestApplication<App>;
   let entrenador: string;
   let alumno: string;
@@ -52,6 +55,13 @@ describe('Registros HTTP', () => {
       controllers: [RegistrosController],
       providers: [
         ListarRegistrosService,
+        {
+          provide: ObtenerDetalleRegistroService,
+          useValue: { obtener } satisfies Pick<
+            ObtenerDetalleRegistroService,
+            'obtener'
+          >,
+        },
         ValidarAccesoAlumnoService,
         { provide: RELACION_ENTRENADOR_ALUMNO_PORT, useValue: { esAlumnoDe } },
         {
@@ -79,11 +89,13 @@ describe('Registros HTTP', () => {
     esAlumnoDe.mockReset().mockResolvedValue(true);
     listarPorAlumno.mockReset().mockResolvedValue([]);
     obtenerDetalle.mockReset();
+    obtener.mockReset();
     obtenerNombresDeDias.mockReset().mockResolvedValue([]);
   });
 
   afterEach(() => {
     expect(obtenerDetalle).not.toHaveBeenCalled();
+    expect(obtener).not.toHaveBeenCalled();
   });
 
   afterAll(async () => {

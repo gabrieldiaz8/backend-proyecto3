@@ -14,10 +14,10 @@ const CORREO_SENSIBLE = 'lucas.medina@demo.test';
 const crearErrorUnicidad = (
   detail: string,
 ): QueryFailedError & { driverError: { code: string } } => {
-  const driverError = { code: '23505', detail } as {
-    code: string;
-    detail?: string;
-  };
+  const driverError = Object.assign(new Error(), {
+    code: '23505',
+    detail,
+  });
   const error = new QueryFailedError('INSERT INTO cuenta', [], driverError);
 
   Object.defineProperty(driverError, 'detail', {

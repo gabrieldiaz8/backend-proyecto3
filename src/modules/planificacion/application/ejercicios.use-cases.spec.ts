@@ -5,7 +5,10 @@ import {
 import { RelojFijo } from '../../common/domain/reloj';
 import { AlumnoEntrenadorPort } from '../domain/alumno-entrenador.port';
 import { DiaEntrenamiento } from '../domain/dia-entrenamiento';
-import { EjercicioBancoPort } from '../domain/ejercicio-banco.port';
+import {
+  EjercicioBancoPort,
+  EjercicioBancoResumen,
+} from '../domain/ejercicio-banco.port';
 import { EjercicioRutina } from '../domain/ejercicio-rutina';
 import {
   MENSAJE_DESCANSO_INVALIDO,
@@ -86,6 +89,10 @@ class EjercicioBancoFalso extends EjercicioBancoPort {
   existe(ejercicioBancoId: number): Promise<boolean> {
     this.consultados.push(ejercicioBancoId);
     return Promise.resolve(EJERCICIOS_DEL_BANCO.includes(ejercicioBancoId));
+  }
+
+  buscarResumenes(): Promise<EjercicioBancoResumen[]> {
+    return Promise.resolve([]);
   }
 }
 

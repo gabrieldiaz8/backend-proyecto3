@@ -74,4 +74,25 @@ export class VigenciaService {
 
     return publicada;
   }
+
+  cambiarFechaInicio(
+    rutinaFutura: Rutina,
+    rutinasDelAlumno: readonly Rutina[],
+    fechaInicio: string,
+    hoy: string,
+  ): Rutina {
+    const modificada = rutinaFutura.cambiarFechaInicio(fechaInicio, hoy);
+    const fechaFinVigente = rutinasDelAlumno
+      .filter((rutina) => rutina.id !== rutinaFutura.id)
+      .find((rutina) => rutina.situacion(hoy) === 'VIGENTE')
+      ?.fechaFin();
+
+    if (fechaFinVigente !== undefined && fechaFinVigente !== null) {
+      if (fechaInicio <= fechaFinVigente) {
+        throw new SuperposicionConVigenteError();
+      }
+    }
+
+    return modificada;
+  }
 }

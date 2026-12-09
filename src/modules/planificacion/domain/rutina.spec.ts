@@ -14,9 +14,11 @@ import {
   MENSAJE_RUTINA_SIN_EJERCICIOS,
   NombreRutinaInvalido,
   RutinaFinalizada,
+  RutinaNoEsFutura,
   RutinaNoEsBorrador,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
+import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
 import { Rutina } from './rutina';
 
 const ALUMNO_ID = 3;
@@ -89,16 +91,68 @@ const capturarError = (fn: () => unknown): DomainError => {
 };
 
 describe('Rutina', () => {
+  describe('modificarDatos', () => {
+    it('US-10: modifica nombre y descripción sin cambiar la rutina original', () => {
+      const original = crearPublicada('2026-06-20');
+
+      const modificada = original.modificarDatos(
+        { nombre: '  Fuerza  ', descripcion: '  Bloque 2  ' },
+        '2026-06-15',
+      );
+
+      expect(modificada.nombre.valor).toBe('Fuerza');
+      expect(modificada.descripcion?.valor).toBe('Bloque 2');
+      expect(original.nombre.valor).toBe('Hipertrofia 1');
+      expect(original.descripcion).toBeNull();
+    });
+
+    it('US-10: no permite editar una rutina finalizada', () => {
+      expect(() =>
+        crearPublicada('2026-05-01').modificarDatos(
+          { nombre: 'Nueva' },
+          '2026-06-15',
+        ),
+      ).toThrow(RutinaFinalizada);
+    });
+  });
+
+  describe('cambiarFechaInicio', () => {
+    it('US-10: permite cambiar la fecha de una futura y la marca como fijada', () => {
+      const futura = crearPublicada('2026-06-20');
+
+      const modificada = futura.cambiarFechaInicio('2026-06-25', '2026-06-15');
+
+      expect(modificada.fechaInicio).toBe('2026-06-25');
+      expect(modificada.fechaInicioFijada).toBe(true);
+      expect(futura.fechaInicio).toBe('2026-06-20');
+    });
+
+    it('US-10: solo permite cambiar la fecha de una rutina futura', () => {
+      expect(() =>
+        crearPublicada('2026-06-01').cambiarFechaInicio(
+          '2026-06-25',
+          '2026-06-15',
+        ),
+      ).toThrow(RutinaNoEsFutura);
+    });
+
+    it('US-10: rechaza una fecha de inicio anterior a hoy', () => {
+      expect(() =>
+        crearPublicada('2026-06-20').cambiarFechaInicio(
+          '2026-06-14',
+          '2026-06-15',
+        ),
+      ).toThrow(FechaInicioAnteriorAHoyError);
+    });
+  });
+
   describe('publicar', () => {
     it.each([true, false])(
       'US-09: publica el borrador y conserva si la fecha fue fijada (%s)',
       (fechaInicioFijada) => {
         const borrador = crearBorradorConEjercicio();
 
-        const publicada = borrador.publicar(
-          '2026-12-08',
-          fechaInicioFijada,
-        );
+        const publicada = borrador.publicar('2026-12-08', fechaInicioFijada);
 
         expect(publicada.id).toBe(12);
         expect(publicada.estadoPublicacion).toBe('PUBLICADA');
@@ -116,9 +170,7 @@ describe('Rutina', () => {
         ejercicioEliminado: true,
       });
 
-      const error = capturarError(() =>
-        borrador.publicar('2026-12-08', false),
-      );
+      const error = capturarError(() => borrador.publicar('2026-12-08', false));
 
       expect(error).toBeInstanceOf(RutinaSinEjercicios);
       expect(error.message).toBe(MENSAJE_RUTINA_SIN_EJERCICIOS);
@@ -127,9 +179,7 @@ describe('Rutina', () => {
     it('US-09: no cuenta ejercicios de días eliminados lógicamente', () => {
       const borrador = crearBorradorConEjercicio({ diaEliminado: true });
 
-      const error = capturarError(() =>
-        borrador.publicar('2026-12-08', false),
-      );
+      const error = capturarError(() => borrador.publicar('2026-12-08', false));
 
       expect(error).toBeInstanceOf(RutinaSinEjercicios);
       expect(error.message).toBe(MENSAJE_RUTINA_SIN_EJERCICIOS);

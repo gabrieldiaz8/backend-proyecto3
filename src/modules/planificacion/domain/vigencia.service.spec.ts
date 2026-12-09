@@ -15,9 +15,10 @@ const DURACION_SEMANAS = 4;
 const crearPublicada = (
   fechaInicio: string,
   duracionSemanas = DURACION_SEMANAS,
+  id = 12,
 ): Rutina =>
   Rutina.reconstituir({
-    id: 12,
+    id,
     alumnoId: ALUMNO_ID,
     nombre: 'Rutina publicada',
     descripcion: null,
@@ -105,12 +106,7 @@ describe('VigenciaService', () => {
     it('US-09: conserva la fecha fijada por el entrenador', () => {
       const borrador = crearBorradorConEjercicio();
 
-      const publicada = servicio.publicar(
-        borrador,
-        [],
-        '2026-06-20',
-        HOY,
-      );
+      const publicada = servicio.publicar(borrador, [], '2026-06-20', HOY);
 
       expect(publicada.fechaInicio).toBe('2026-06-20');
       expect(publicada.fechaInicioFijada).toBe(true);
@@ -118,12 +114,7 @@ describe('VigenciaService', () => {
 
     it('US-09: rechaza una fecha de inicio anterior a hoy', () => {
       expect(() =>
-        servicio.publicar(
-          crearBorradorConEjercicio(),
-          [],
-          '2026-06-14',
-          HOY,
-        ),
+        servicio.publicar(crearBorradorConEjercicio(), [], '2026-06-14', HOY),
       ).toThrow(FechaInicioAnteriorAHoyError);
     });
 
@@ -148,6 +139,37 @@ describe('VigenciaService', () => {
           crearBorradorConEjercicio(),
           [vigente],
           '2026-06-28',
+          HOY,
+        ),
+      ).toThrow(SuperposicionConVigenteError);
+    });
+  });
+
+  describe('cambiarFechaInicio', () => {
+    it('US-10: permite mover la futura después del fin de la vigente', () => {
+      const vigente = crearPublicada('2026-06-01');
+      const futura = crearPublicada('2026-06-29', DURACION_SEMANAS, 13);
+
+      const modificada = servicio.cambiarFechaInicio(
+        futura,
+        [vigente, futura],
+        '2026-07-01',
+        HOY,
+      );
+
+      expect(modificada.fechaInicio).toBe('2026-07-01');
+      expect(modificada.fechaInicioFijada).toBe(true);
+    });
+
+    it('US-10: rechaza mover la futura a un día que se superpone con la vigente', () => {
+      const vigente = crearPublicada('2026-06-01');
+      const futura = crearPublicada('2026-06-29', DURACION_SEMANAS, 13);
+
+      expect(() =>
+        servicio.cambiarFechaInicio(
+          futura,
+          [vigente, futura],
+          '2026-06-20',
           HOY,
         ),
       ).toThrow(SuperposicionConVigenteError);

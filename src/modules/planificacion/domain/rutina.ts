@@ -12,10 +12,12 @@ import {
   MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   NombreRutinaInvalido,
+  RutinaNoEsFutura,
   RutinaNoEsBorrador,
   RutinaFinalizada,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
+import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
 import {
   activosEnOrden,
@@ -119,6 +121,11 @@ export interface DatosReconstituirRutina {
   dias?: readonly DiaEntrenamiento[];
 }
 
+export interface CambiosDatosRutina {
+  nombre?: unknown;
+  descripcion?: unknown;
+}
+
 export class Rutina {
   private constructor(
     public readonly id: number | null,
@@ -172,9 +179,7 @@ export class Rutina {
       throw new RutinaNoEsBorrador();
     }
 
-    const tieneEjercicios = this.dias.some(
-      (dia) => dia.ejercicios.length > 0,
-    );
+    const tieneEjercicios = this.dias.some((dia) => dia.ejercicios.length > 0);
     if (!tieneEjercicios) {
       throw new RutinaSinEjercicios();
     }
@@ -188,6 +193,48 @@ export class Rutina {
       fechaInicioFijada,
       this.duracionSemanas,
       'PUBLICADA',
+      this.estructura,
+    );
+  }
+
+  modificarDatos(cambios: CambiosDatosRutina, hoy: string): Rutina {
+    this.asegurarEditable(hoy);
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      cambios.nombre === undefined
+        ? this.nombre
+        : NombreRutina.crear(cambios.nombre),
+      cambios.descripcion === undefined
+        ? this.descripcion
+        : DescripcionRutina.crear(cambios.descripcion),
+      this.fechaInicio,
+      this.fechaInicioFijada,
+      this.duracionSemanas,
+      this.estadoPublicacion,
+      this.estructura,
+    );
+  }
+
+  cambiarFechaInicio(fechaInicio: string, hoy: string): Rutina {
+    if (this.situacion(hoy) !== 'FUTURA') {
+      throw new RutinaNoEsFutura();
+    }
+
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      true,
+      this.duracionSemanas,
+      this.estadoPublicacion,
       this.estructura,
     );
   }

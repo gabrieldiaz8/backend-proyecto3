@@ -1,20 +1,31 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BancoModule } from '../banco/banco.module';
 import { CommonModule } from '../common/common.module';
 import { IdentidadModule } from '../identidad/identidad.module';
+import { AgregarDiaUseCase } from './application/agregar-dia.use-case';
+import { AgregarEjercicioUseCase } from './application/agregar-ejercicio.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
+import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
+import { ModificarEjercicioUseCase } from './application/modificar-ejercicio.use-case';
+import { ObtenerRutinaUseCase } from './application/obtener-rutina.use-case';
+import { QuitarDiaUseCase } from './application/quitar-dia.use-case';
+import { QuitarEjercicioUseCase } from './application/quitar-ejercicio.use-case';
 import { ListarRutinasAlumnoUseCase } from './application/listar-rutinas-alumno.use-case';
 import { ProponerFechaInicioUseCase } from './application/proponer-fecha-inicio.use-case';
 import { PublicarRutinaUseCase } from './application/publicar-rutina.use-case';
 import { AlumnoEntrenadorPort } from './domain/alumno-entrenador.port';
+import { EjercicioBancoPort } from './domain/ejercicio-banco.port';
 import { RutinaRepository } from './domain/rutina.repository';
 import { VigenciaService } from './domain/vigencia.service';
+import { BancoEjercicioAdapter } from './infrastructure/adapters/banco-ejercicio.adapter';
 import { IdentidadAlumnoEntrenadorAdapter } from './infrastructure/adapters/identidad-alumno-entrenador.adapter';
 import { DiaEntrenamiento } from './infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from './infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from './infrastructure/entities/rutina.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
 import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
+import { EstructuraRutinaController } from './presentation/estructura-rutina.controller';
 import { PropuestaFechaInicioController } from './presentation/propuesta-fecha-inicio.controller';
 import { RutinaController } from './presentation/rutina.controller';
 
@@ -23,11 +34,13 @@ import { RutinaController } from './presentation/rutina.controller';
     TypeOrmModule.forFeature([Rutina, DiaEntrenamiento, EjercicioRutina]),
     CommonModule,
     IdentidadModule,
+    BancoModule,
   ],
   controllers: [
     RutinaController,
     AlumnosRutinasController,
     PropuestaFechaInicioController,
+    EstructuraRutinaController,
   ],
   providers: [
     CrearRutinaUseCase,
@@ -35,6 +48,14 @@ import { RutinaController } from './presentation/rutina.controller';
     ProponerFechaInicioUseCase,
     PublicarRutinaUseCase,
     VigenciaService,
+    AgregarDiaUseCase,
+    ModificarDiaUseCase,
+    QuitarDiaUseCase,
+    AgregarEjercicioUseCase,
+    ModificarEjercicioUseCase,
+    QuitarEjercicioUseCase,
+    ObtenerRutinaUseCase,
+    { provide: EjercicioBancoPort, useClass: BancoEjercicioAdapter },
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },
     {
       provide: AlumnoEntrenadorPort,

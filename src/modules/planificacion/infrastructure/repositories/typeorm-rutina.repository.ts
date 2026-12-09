@@ -9,6 +9,9 @@ import {
 import { Rutina as RutinaEntity } from '../entities/rutina.entity';
 import { RutinaMapper } from '../mappers/rutina.mapper';
 
+// Máximo del tipo integer de PostgreSQL, que es el de los ids.
+const MAX_ID = 2_147_483_647;
+
 @Injectable()
 export class TypeOrmRutinaRepository extends RutinaRepository {
   constructor(
@@ -25,6 +28,11 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
   }
 
   async buscarPorId(id: number): Promise<RutinaGuardada | null> {
+    // Un id fuera de rango no puede existir y haría fallar la consulta.
+    if (!Number.isInteger(id) || id < 1 || id > MAX_ID) {
+      return null;
+    }
+
     const entidad = await this.repositorio.findOne({
       where: { id },
       relations: { dias: { ejercicios: true } },
@@ -46,9 +54,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
     return entidades.map((entidad) => RutinaMapper.aDominio(entidad));
   }
 
-  async buscarPublicadasPorAlumno(
-    alumnoId: number,
-  ): Promise<RutinaGuardada[]> {
+  async buscarPublicadasPorAlumno(alumnoId: number): Promise<RutinaGuardada[]> {
     const entidades = await this.repositorio.find({
       where: { alumnoId, estadoPublicacion: 'PUBLICADA' },
       relations: { dias: { ejercicios: true } },

@@ -40,6 +40,10 @@ class RutinaRepositoryFalso extends RutinaRepository {
   guardar(): Promise<RutinaGuardada> {
     return Promise.reject(new Error('No se usa en este test.'));
   }
+
+  buscarPublicadasPorAlumno(): Promise<RutinaGuardada[]> {
+    return Promise.resolve([]);
+  }
 }
 
 const crearRutina = (

@@ -1,0 +1,77 @@
+import { Rutina } from './rutina';
+import {
+  FechaInicioAnteriorAHoyError,
+  SuperposicionConVigenteError,
+  YaTieneFuturaError,
+} from './errors/vigencia.errors';
+import { sumarDias } from './fecha-calendario';
+
+export class VigenciaService {
+  proponerFechaInicio(rutinas: readonly Rutina[], hoy: string): string {
+    const ultimaFechaFin = rutinas.reduce<string | null>(
+      (fechaFinMasReciente, rutina) => {
+        if (rutina.estadoPublicacion !== 'PUBLICADA') {
+          return fechaFinMasReciente;
+        }
+
+        const fechaFin = rutina.fechaFin();
+        if (
+          fechaFin === null ||
+          (fechaFinMasReciente !== null && fechaFin <= fechaFinMasReciente)
+        ) {
+          return fechaFinMasReciente;
+        }
+
+        return fechaFin;
+      },
+      null,
+    );
+
+    if (ultimaFechaFin === null) {
+      return hoy;
+    }
+
+    const fechaPropuesta = sumarDias(ultimaFechaFin, 1);
+    return fechaPropuesta < hoy ? hoy : fechaPropuesta;
+  }
+
+  publicar(
+    borrador: Rutina,
+    rutinasDelAlumno: readonly Rutina[],
+    fechaInicioSolicitada: string | undefined,
+    hoy: string,
+  ): Rutina {
+    const fechaInicio =
+      fechaInicioSolicitada ?? this.proponerFechaInicio(rutinasDelAlumno, hoy);
+    const publicada = borrador.publicar(
+      fechaInicio,
+      fechaInicioSolicitada !== undefined,
+    );
+
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    const rutinasPublicadas = rutinasDelAlumno.filter(
+      (rutina) => rutina.estadoPublicacion === 'PUBLICADA',
+    );
+
+    if (
+      rutinasPublicadas.some((rutina) => rutina.situacion(hoy) === 'FUTURA')
+    ) {
+      throw new YaTieneFuturaError();
+    }
+
+    const vigente = rutinasPublicadas.find(
+      (rutina) => rutina.situacion(hoy) === 'VIGENTE',
+    );
+    const fechaFinVigente = vigente?.fechaFin();
+    if (fechaFinVigente !== undefined && fechaFinVigente !== null) {
+      if (fechaInicio <= fechaFinVigente) {
+        throw new SuperposicionConVigenteError();
+      }
+    }
+
+    return publicada;
+  }
+}

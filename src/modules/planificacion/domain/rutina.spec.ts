@@ -1,5 +1,7 @@
 import { DomainError } from '../../common/domain/domain.error';
 import { ERROR_VALIDACION_POR_DEFECTO } from '../../common/domain/mensajes-error';
+import { DiaEntrenamiento } from './dia-entrenamiento';
+import { EjercicioRutina } from './ejercicio-rutina';
 import {
   DescripcionRutinaInvalida,
   DuracionRutinaInvalida,
@@ -9,8 +11,11 @@ import {
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   MENSAJE_NOMBRE_RUTINA_REQUERIDO,
   MENSAJE_RUTINA_FINALIZADA,
+  MENSAJE_RUTINA_SIN_EJERCICIOS,
   NombreRutinaInvalido,
   RutinaFinalizada,
+  RutinaNoEsBorrador,
+  RutinaSinEjercicios,
 } from './errors/rutina.errors';
 import { Rutina } from './rutina';
 
@@ -41,6 +46,38 @@ const crearPublicada = (
     estadoPublicacion: 'PUBLICADA',
   });
 
+const crearBorradorConEjercicio = (
+  opciones: { diaEliminado?: boolean; ejercicioEliminado?: boolean } = {},
+): Rutina => {
+  const ejercicio = EjercicioRutina.reconstituir({
+    id: 31,
+    ejercicioBancoId: 8,
+    orden: 1,
+    descansoSegundos: null,
+    indicaciones: null,
+    eliminado: opciones.ejercicioEliminado ?? false,
+  });
+  const dia = DiaEntrenamiento.reconstituir({
+    id: 5,
+    nombre: 'Día 1',
+    orden: 1,
+    eliminado: opciones.diaEliminado ?? false,
+    ejercicios: [ejercicio],
+  });
+
+  return Rutina.reconstituir({
+    id: 12,
+    alumnoId: ALUMNO_ID,
+    nombre: 'Hipertrofia 1',
+    descripcion: 'opcional',
+    fechaInicio: null,
+    fechaInicioFijada: false,
+    duracionSemanas: DURACION_VALIDA,
+    estadoPublicacion: 'BORRADOR',
+    dias: [dia],
+  });
+};
+
 const capturarError = (fn: () => unknown): DomainError => {
   try {
     fn();
@@ -52,6 +89,73 @@ const capturarError = (fn: () => unknown): DomainError => {
 };
 
 describe('Rutina', () => {
+  describe('publicar', () => {
+    it.each([true, false])(
+      'US-09: publica el borrador y conserva si la fecha fue fijada (%s)',
+      (fechaInicioFijada) => {
+        const borrador = crearBorradorConEjercicio();
+
+        const publicada = borrador.publicar(
+          '2026-12-08',
+          fechaInicioFijada,
+        );
+
+        expect(publicada.id).toBe(12);
+        expect(publicada.estadoPublicacion).toBe('PUBLICADA');
+        expect(publicada.fechaInicio).toBe('2026-12-08');
+        expect(publicada.fechaInicioFijada).toBe(fechaInicioFijada);
+        expect(publicada.dias).toHaveLength(1);
+        expect(publicada.dias[0].ejercicios).toHaveLength(1);
+        expect(borrador.estadoPublicacion).toBe('BORRADOR');
+        expect(borrador.fechaInicio).toBeNull();
+      },
+    );
+
+    it('US-09: no cuenta ejercicios eliminados lógicamente', () => {
+      const borrador = crearBorradorConEjercicio({
+        ejercicioEliminado: true,
+      });
+
+      const error = capturarError(() =>
+        borrador.publicar('2026-12-08', false),
+      );
+
+      expect(error).toBeInstanceOf(RutinaSinEjercicios);
+      expect(error.message).toBe(MENSAJE_RUTINA_SIN_EJERCICIOS);
+    });
+
+    it('US-09: no cuenta ejercicios de días eliminados lógicamente', () => {
+      const borrador = crearBorradorConEjercicio({ diaEliminado: true });
+
+      const error = capturarError(() =>
+        borrador.publicar('2026-12-08', false),
+      );
+
+      expect(error).toBeInstanceOf(RutinaSinEjercicios);
+      expect(error.message).toBe(MENSAJE_RUTINA_SIN_EJERCICIOS);
+    });
+
+    it('US-09: rechaza publicar una rutina sin ejercicios activos', () => {
+      const error = capturarError(() =>
+        crearRutina().publicar('2026-12-08', false),
+      );
+
+      expect(error).toBeInstanceOf(RutinaSinEjercicios);
+      expect(error.tipo).toBe('VALIDACION');
+      expect(error.message).toBe(MENSAJE_RUTINA_SIN_EJERCICIOS);
+    });
+
+    it('US-09: solo permite publicar borradores', () => {
+      const error = capturarError(() =>
+        crearPublicada('2026-12-01').publicar('2026-12-08', false),
+      );
+
+      expect(error).toBeInstanceOf(RutinaNoEsBorrador);
+      expect(error.tipo).toBe('VALIDACION');
+      expect(error.message).toBe(ERROR_VALIDACION_POR_DEFECTO);
+    });
+  });
+
   describe('crearBorrador', () => {
     it('US-05: crea un borrador válido, sin fechas y con estado BORRADOR', () => {
       const rutina = crearRutina();

@@ -7,6 +7,7 @@ import {
   ConflictoVersionRegistroEntrenamiento,
   RegistroEntrenamientoRepository,
 } from '../src/modules/registro/domain/registro-entrenamiento.repository';
+import { RegistroLecturaService } from '../src/modules/registro/infrastructure/services/registro-lectura.service';
 import { RegistroModule } from '../src/modules/registro/registro.module';
 
 const FECHA = '2024-02-29';
@@ -462,5 +463,129 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     expect(tercero.version).toBe(3);
     expect(await estadoSinVersion()).toEqual(anterior);
     expect(await buscar()).toEqual(tercero);
+  });
+
+  describe('RegistroLecturaService', () => {
+    let lectura: RegistroLecturaService;
+    let id: number;
+    let idAnterior: number;
+    let idMismaFecha: number;
+    const fechaAnterior = '2024-02-28';
+    const otroAlumnoId = 1000;
+
+    beforeEach(async () => {
+      lectura = modulo!.get(RegistroLecturaService);
+      ({ id } = (await repositorio.guardar(nuevoRegistro())).registro);
+      ({ id: idAnterior } = (
+        await repositorio.guardar(nuevoRegistro(fechaAnterior))
+      ).registro);
+      [{ id: idMismaFecha }] = await conexion!.query<{ id: number }[]>(
+        `INSERT INTO ${registros} (alumno_id, dia_id, fecha)
+         VALUES ($1, $2, $3) RETURNING id`,
+        [alumnoId, DIA_ID + 1, FECHA],
+      );
+      const [{ id: idOtroAlumno }] = await conexion!.query<{ id: number }[]>(
+        `INSERT INTO ${registros} (alumno_id, dia_id, fecha)
+         VALUES ($1, $2, $3) RETURNING id`,
+        [otroAlumnoId, alumnoId, FECHA],
+      );
+      await conexion!.query(
+        `INSERT INTO ${ejercicios}
+           (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id)
+         VALUES ($1, 12, 112), ($2, 12, 112), ($2, 99, 199)`,
+        [idMismaFecha, idOtroAlumno],
+      );
+      await conexion!.query(
+        `INSERT INTO ${series} (registro_ejercicio_id, numero, peso)
+         SELECT id, 1, 99 FROM ${ejercicios}
+         WHERE registro_entrenamiento_id = $1
+         UNION ALL SELECT id, 1, 72.35 FROM ${ejercicios}
+         WHERE registro_entrenamiento_id = $2`,
+        [idOtroAlumno, idMismaFecha],
+      );
+      await conexion!.query(
+        `INSERT INTO ${ejercicios}
+           (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id)
+         VALUES ($1, 11, 111)`,
+        [id],
+      );
+    });
+
+    it('lista el historial del alumno por fecha e id descendentes', async () => {
+      expect(await lectura.listarPorAlumno(alumnoId)).toStrictEqual([
+        { id: idMismaFecha, fecha: FECHA, diaId: DIA_ID + 1 },
+        { id, fecha: FECHA, diaId: DIA_ID },
+        { id: idAnterior, fecha: fechaAnterior, diaId: DIA_ID },
+      ]);
+      expect(await lectura.listarPorAlumno(0)).toEqual([]);
+    });
+
+    it('recupera el detalle histórico con planes, series y opcionales', async () => {
+      await conexion!.query(
+        `INSERT INTO ${series} (registro_ejercicio_id, numero, repeticiones)
+         SELECT id, 2, 8 FROM ${ejercicios}
+         WHERE registro_entrenamiento_id = $1 AND ejercicio_rutina_id = 12`,
+        [id],
+      );
+      const ejercicio = (
+        ejercicioRutinaId: number,
+        seriesRealizadas: unknown[],
+        plan: typeof PLAN | null = PLAN,
+      ) => ({
+        ejercicioRutinaId,
+        ejercicioBancoId: ejercicioRutinaId + 100,
+        observacion: null,
+        plan,
+        series: seriesRealizadas,
+      });
+
+      expect(await lectura.obtenerDetalle(id)).toStrictEqual({
+        id,
+        alumnoId,
+        diaId: DIA_ID,
+        fecha: FECHA,
+        observacionGeneral: 'Entrenamiento de prueba',
+        ejercicios: [
+          ejercicio(12, [
+            { numero: 1, peso: 72.35, repeticiones: 10 },
+            { numero: 2, peso: null, repeticiones: 8 },
+            { numero: 3, peso: 0, repeticiones: null },
+          ]),
+          ejercicio(13, [{ numero: 1, peso: null, repeticiones: 8 }]),
+          ejercicio(14, [{ numero: 1, peso: 20, repeticiones: null }]),
+          ejercicio(16, []),
+          ejercicio(11, [], null),
+        ],
+      });
+      expect(await lectura.obtenerDetalle(0)).toBeNull();
+    });
+
+    it('lista ids únicos con peso y conserva los ejercicios históricos', async () => {
+      expect((await lectura.listarEjercicioIdsConPeso(alumnoId)).sort()).toEqual([
+        112, 114,
+      ]);
+      expect(await lectura.listarEjercicioIdsConPeso(0)).toEqual([]);
+    });
+
+    it('lista todos los pesos del ejercicio por fecha, incluso los repetidos y el cero', async () => {
+      const pesos = await lectura.listarPesosPorEjercicio(alumnoId, 112);
+
+      expect(pesos.map(({ fecha }) => fecha)).toEqual([
+        fechaAnterior,
+        fechaAnterior,
+        FECHA,
+        FECHA,
+        FECHA,
+      ]);
+      const pesosDelDia = (fecha: string) =>
+        pesos
+          .filter((serie) => serie.fecha === fecha)
+          .map(({ peso }) => peso)
+          .sort((a, b) => a - b);
+      expect(pesosDelDia(fechaAnterior)).toEqual([0, 72.35]);
+      expect(pesosDelDia(FECHA)).toEqual([0, 72.35, 72.35]);
+      expect(await lectura.listarPesosPorEjercicio(alumnoId, 113)).toEqual([]);
+      expect(await lectura.listarPesosPorEjercicio(0, 112)).toEqual([]);
+    });
   });
 });

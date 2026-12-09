@@ -5,6 +5,7 @@ import { RegistroEjercicioEntity } from './infrastructure/entities/registro-ejer
 import { RegistroEntrenamientoEntity } from './infrastructure/entities/registro-entrenamiento.entity';
 import { SerieRealizadaEntity } from './infrastructure/entities/serie-realizada.entity';
 import { TypeOrmRegistroEntrenamientoRepository } from './infrastructure/repositories/typeorm-registro-entrenamiento.repository';
+import { RegistroLecturaService } from './infrastructure/services/registro-lectura.service';
 
 @Module({
   imports: [
@@ -15,10 +16,12 @@ import { TypeOrmRegistroEntrenamientoRepository } from './infrastructure/reposit
     ]),
   ],
   providers: [
+    RegistroLecturaService,
     {
       provide: RegistroEntrenamientoRepository,
       useClass: TypeOrmRegistroEntrenamientoRepository,
     },
   ],
+  exports: [RegistroLecturaService],
 })
 export class RegistroModule {}

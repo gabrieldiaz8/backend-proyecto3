@@ -12,8 +12,8 @@ export const MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA =
   'La duración no puede superar las 52 semanas.';
 export const MENSAJE_RUTINA_FINALIZADA =
   'No se puede modificar una rutina finalizada.';
-export const MENSAJE_RUTINA_SIN_EJERCICIOS =
-  'La rutina no tiene ejercicios.';
+export const MENSAJE_RUTINA_SIN_EJERCICIOS = 'La rutina no tiene ejercicios.';
+export const MENSAJE_RUTINA_NO_ENCONTRADA = 'La rutina no existe.';
 
 export class NombreRutinaInvalido extends DomainError {
   constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
@@ -47,6 +47,13 @@ export class RutinaSinEjercicios extends DomainError {
   constructor() {
     super('VALIDACION', MENSAJE_RUTINA_SIN_EJERCICIOS);
     this.name = 'RutinaSinEjercicios';
+  }
+}
+
+export class RutinaNoEncontrada extends DomainError {
+  constructor() {
+    super('NO_ENCONTRADO', MENSAJE_RUTINA_NO_ENCONTRADA);
+    this.name = 'RutinaNoEncontrada';
   }
 }
 

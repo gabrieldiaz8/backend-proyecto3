@@ -12,7 +12,9 @@ import {
   MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   NombreRutinaInvalido,
+  RutinaNoEsBorrador,
   RutinaFinalizada,
+  RutinaSinEjercicios,
 } from './errors/rutina.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
 import {
@@ -161,6 +163,32 @@ export class Rutina {
       DuracionSemanas.crear(datos.duracionSemanas),
       datos.estadoPublicacion,
       [...(datos.dias ?? [])],
+    );
+  }
+
+  // Publica una copia del borrador; las reglas entre rutinas se validan fuera.
+  publicar(fechaInicio: string, fechaInicioFijada: boolean): Rutina {
+    if (this.estadoPublicacion !== 'BORRADOR') {
+      throw new RutinaNoEsBorrador();
+    }
+
+    const tieneEjercicios = this.dias.some(
+      (dia) => dia.ejercicios.length > 0,
+    );
+    if (!tieneEjercicios) {
+      throw new RutinaSinEjercicios();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      fechaInicioFijada,
+      this.duracionSemanas,
+      'PUBLICADA',
+      this.estructura,
     );
   }
 

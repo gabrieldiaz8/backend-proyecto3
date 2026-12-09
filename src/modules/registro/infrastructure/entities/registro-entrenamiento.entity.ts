@@ -13,6 +13,9 @@ export class RegistroEntrenamientoEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ type: 'integer', default: 1 })
+  version: number;
+
   @Column({ name: 'alumno_id', type: 'integer' })
   alumnoId: number;
 

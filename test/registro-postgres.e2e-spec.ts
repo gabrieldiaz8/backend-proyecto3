@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { RegistroInicial1796928852666 } from '../src/migrations/1796928852666-RegistroInicial';
 import { EjercicioBanco } from '../src/modules/banco/infrastructure/entities/ejercicio-banco.entity';
 import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
 import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
@@ -17,6 +18,27 @@ import { RegistroLecturaService } from '../src/modules/registro/infrastructure/s
 import { RegistroModule } from '../src/modules/registro/registro.module';
 
 const FECHA = '2024-02-29';
+const ENTIDADES_EXTERNAS = [
+  Alumno,
+  Entrenador,
+  Rutina,
+  DiaEntrenamiento,
+  EjercicioRutina,
+  EjercicioBanco,
+];
+const TABLAS_EXTERNAS = [
+  'alumno',
+  'dia_entrenamiento',
+  'ejercicio_banco',
+  'ejercicio_rutina',
+  'entrenador',
+  'rutina',
+];
+const TABLAS_REGISTRO = [
+  'registro_ejercicio',
+  'registro_entrenamiento',
+  'serie_realizada',
+];
 const PLAN = {
   semana: 2,
   rir: null,
@@ -74,6 +96,7 @@ const describirIntegracion =
   process.env.REGISTRO_TEST_ENABLED === 'true' ? describe : describe.skip;
 
 describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
+  const usarMigracion = process.env.REGISTRO_TEST_MIGRATION === 'true';
   const esquema = `registro_${randomUUID().replaceAll('-', '')}`;
   const registros = `"${esquema}".registro_entrenamiento`;
   const ejercicios = `"${esquema}".registro_ejercicio`;
@@ -198,39 +221,114 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     };
   }
 
+  async function verificarMigracion(fuente: DataSource) {
+    const tablas = () =>
+      fuente.query<{ nombre: string; oid: string }[]>(
+        `SELECT c.relname AS nombre, c.oid::text AS oid
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = $1 AND c.relkind = 'r'
+          ORDER BY c.relname`,
+        [esquema],
+      );
+    const [{ actual }] = await fuente.query<{ actual: string | null }[]>(
+      'SELECT current_schema() AS actual',
+    );
+    expect(actual).toBe(esquema);
+    const externas = await tablas();
+    expect(externas.map(({ nombre }) => nombre).sort()).toEqual(TABLAS_EXTERNAS);
+
+    const nombreMigracion = RegistroInicial1796928852666.name;
+    const historial = () =>
+      fuente.query(
+        `SELECT name, timestamp::text AS timestamp FROM "${esquema}".migrations ORDER BY id`,
+      );
+    const registroEsperado = [
+      { name: nombreMigracion, timestamp: nombreMigracion.slice(-13) },
+    ];
+
+    async function aplicarYVerificar() {
+      expect((await fuente.runMigrations()).map(({ name }) => name)).toEqual([
+        nombreMigracion,
+      ]);
+      expect(await historial()).toEqual(registroEsperado);
+      expect((await tablas()).map(({ nombre }) => nombre).sort()).toEqual(
+        [...TABLAS_EXTERNAS, ...TABLAS_REGISTRO, 'migrations'].sort(),
+      );
+      const { upQueries, downQueries } = await fuente.driver
+        .createSchemaBuilder()
+        .log();
+      expect(upQueries).toEqual([]);
+      expect(downQueries).toEqual([]);
+    }
+
+    await aplicarYVerificar();
+    await fuente.undoLastMigration();
+    expect(await historial()).toEqual([]);
+    expect(
+      (await tablas()).filter(({ nombre }) => nombre !== 'migrations'),
+    ).toEqual(externas);
+    await aplicarYVerificar();
+  }
+
   beforeAll(async () => {
     const opciones = opcionesConexion();
     const independiente = new DataSource(opciones);
     conexion = independiente;
     await independiente.initialize();
-    const [{ server_version_num: version }] = await independiente.query<
-      { server_version_num: string }[]
-    >('SHOW server_version_num');
-    if (Math.trunc(Number(version) / 10000) !== 16) {
-      throw new Error('Las pruebas de Registro requieren PostgreSQL 16.');
+    const [servidor] = await independiente.query<
+      { version: number; base: string; usuario: string }[]
+    >(`SELECT current_setting('server_version_num')::int AS version,
+              current_database() AS base, current_user AS usuario`);
+    if (
+      Math.trunc(servidor.version / 10000) !== 16 ||
+      servidor.base !== opciones.database ||
+      servidor.usuario !== opciones.username
+    ) {
+      throw new Error(
+        'Las pruebas requieren PostgreSQL 16 en la base aislada de Registro.',
+      );
     }
     await independiente.query(`CREATE SCHEMA "${esquema}"`);
     esquemaCreado = true;
+    const opcionesEsquema = {
+      ...opciones,
+      schema: esquema,
+      extra: { options: `-c search_path="${esquema}"` },
+      dropSchema: false,
+      migrationsRun: false,
+      installExtensions: false,
+    };
+    if (usarMigracion) {
+      const externas = new DataSource({
+        ...opcionesEsquema,
+        entities: ENTIDADES_EXTERNAS,
+        synchronize: false,
+      });
+      try {
+        await externas.initialize();
+        const [{ actual }] = await externas.query<{ actual: string | null }[]>(
+          'SELECT current_schema() AS actual',
+        );
+        expect(actual).toBe(esquema);
+        await externas.synchronize();
+      } finally {
+        if (externas.isInitialized) await externas.destroy();
+      }
+    }
     modulo = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot({
-          ...opciones,
-          schema: esquema,
-          entities: [
-            Alumno,
-            Entrenador,
-            Rutina,
-            DiaEntrenamiento,
-            EjercicioRutina,
-            EjercicioBanco,
-          ],
+          ...opcionesEsquema,
+          entities: ENTIDADES_EXTERNAS,
+          migrations: usarMigracion ? [RegistroInicial1796928852666] : [],
           autoLoadEntities: true,
-          synchronize: true,
+          synchronize: !usarMigracion,
           retryAttempts: 1,
         }),
         RegistroModule,
       ],
     }).compile();
+    if (usarMigracion) await verificarMigracion(modulo.get(DataSource));
     repositorio = modulo.get(RegistroEntrenamientoRepository);
   }, 30000);
 

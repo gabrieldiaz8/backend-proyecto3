@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { EjercicioBanco } from '../src/modules/banco/infrastructure/entities/ejercicio-banco.entity';
+import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
+import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
+import { DiaEntrenamiento } from '../src/modules/planificacion/infrastructure/entities/dia-entrenamiento.entity';
+import { EjercicioRutina } from '../src/modules/planificacion/infrastructure/entities/ejercicio-rutina.entity';
+import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
 import { RegistroEntrenamiento } from '../src/modules/registro/domain/registro-entrenamiento';
 import {
   ConflictoVersionRegistroEntrenamiento,
@@ -11,17 +17,29 @@ import { RegistroLecturaService } from '../src/modules/registro/infrastructure/s
 import { RegistroModule } from '../src/modules/registro/registro.module';
 
 const FECHA = '2024-02-29';
-const DIA_ID = 9;
 const PLAN = {
   semana: 2,
   rir: null,
   series: [{ numero: 1, repeticiones: 10 }],
 };
-const EJERCICIOS_ACTIVOS = new Map([
-  [12, 112],
-  [13, 113],
-  [15, 115],
-]);
+const FK_EXTERNAS = [
+  { origen: 'registro_entrenamiento', columna: 'alumno_id', destino: 'alumno' },
+  {
+    origen: 'registro_entrenamiento',
+    columna: 'dia_id',
+    destino: 'dia_entrenamiento',
+  },
+  {
+    origen: 'registro_ejercicio',
+    columna: 'ejercicio_rutina_id',
+    destino: 'ejercicio_rutina',
+  },
+  {
+    origen: 'registro_ejercicio',
+    columna: 'ejercicio_banco_id',
+    destino: 'ejercicio_banco',
+  },
+] as const;
 
 function opcionesConexion() {
   const {
@@ -64,7 +82,121 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
   let esquemaCreado = false;
   let modulo: TestingModule | undefined;
   let repositorio: RegistroEntrenamientoRepository;
-  let alumnoId = 100;
+  let fixtures: Awaited<ReturnType<typeof crearFixtures>>;
+  let ejerciciosActivos: Map<number, number>;
+
+  async function crearFixtures() {
+    const fuente = modulo!.get(DataSource);
+    const entrenador = await fuente.getRepository(Entrenador).save({
+      nombre: 'Entrenador',
+      apellido: 'De prueba',
+    });
+    const alumnos = fuente.getRepository(Alumno);
+    const alumno = await alumnos.save({
+      nombre: 'Alumno',
+      apellido: 'De prueba',
+      dni: String(10000000 + entrenador.id),
+      entrenador,
+    });
+    const otroAlumno = await alumnos.save({
+      nombre: 'Otro alumno',
+      apellido: 'De prueba',
+      dni: String(20000000 + entrenador.id),
+      entrenador,
+    });
+    const rutinas = fuente.getRepository(Rutina);
+    const rutina = await rutinas.save({
+      alumnoId: alumno.id,
+      nombre: 'Rutina de prueba',
+      duracionSemanas: 4,
+      estadoPublicacion: 'PUBLICADA',
+    });
+    const otraRutina = await rutinas.save({
+      alumnoId: otroAlumno.id,
+      nombre: 'Otra rutina',
+      duracionSemanas: 4,
+      estadoPublicacion: 'PUBLICADA',
+    });
+    const dias = fuente.getRepository(DiaEntrenamiento);
+    const dia = await dias.save({ rutina, nombre: 'Principal', orden: 1 });
+    const otroDia = await dias.save({
+      rutina,
+      nombre: 'Alternativo',
+      orden: 2,
+    });
+    const diaSinEjercicios = await dias.save({
+      rutina,
+      nombre: 'Sin ejercicios',
+      orden: 3,
+    });
+    const diaOtroAlumno = await dias.save({
+      rutina: otraRutina,
+      nombre: 'Otro alumno',
+      orden: 1,
+    });
+    const banco = fuente.getRepository(EjercicioBanco);
+    const planificados = fuente.getRepository(EjercicioRutina);
+
+    async function planificar(
+      nombre: string,
+      orden: number,
+      eliminado = false,
+    ) {
+      const ejercicioBanco = await banco.save({
+        nombre: `${nombre} ${alumno.id}`,
+        grupoMuscular: 'Prueba',
+      });
+      return planificados.save({
+        dia,
+        orden,
+        ejercicioBancoId: ejercicioBanco.id,
+        eliminado,
+      });
+    }
+
+    const principal = await planificar('Principal', 1);
+    const sinPeso = await planificar('Sin peso', 2);
+    const historico = await planificar('Histórico', 3, true);
+    const agregado = await planificar('Agregado', 4);
+    const sinSeries = await planificar('Sin series', 5);
+    const sinPlan = await planificar('Sin plan', 6);
+    const alternativo = await planificados.save({
+      dia: otroDia,
+      orden: 1,
+      ejercicioBancoId: principal.ejercicioBancoId,
+    });
+    const mismoBancoOtroAlumno = await planificados.save({
+      dia: diaOtroAlumno,
+      orden: 1,
+      ejercicioBancoId: principal.ejercicioBancoId,
+    });
+    const bancoExclusivoOtroAlumno = await banco.save({
+      nombre: `Exclusivo ${otroAlumno.id}`,
+      grupoMuscular: 'Prueba',
+    });
+    const exclusivoOtroAlumno = await planificados.save({
+      dia: diaOtroAlumno,
+      orden: 2,
+      ejercicioBancoId: bancoExclusivoOtroAlumno.id,
+    });
+    return {
+      alumno,
+      otroAlumno,
+      dia,
+      otroDia,
+      diaSinEjercicios,
+      diaOtroAlumno,
+      principal,
+      sinPeso,
+      historico,
+      agregado,
+      sinSeries,
+      sinPlan,
+      alternativo,
+      mismoBancoOtroAlumno,
+      exclusivoOtroAlumno,
+    };
+  }
 
   beforeAll(async () => {
     const opciones = opcionesConexion();
@@ -84,6 +216,14 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
         TypeOrmModule.forRoot({
           ...opciones,
           schema: esquema,
+          entities: [
+            Alumno,
+            Entrenador,
+            Rutina,
+            DiaEntrenamiento,
+            EjercicioRutina,
+            EjercicioBanco,
+          ],
           autoLoadEntities: true,
           synchronize: true,
           retryAttempts: 1,
@@ -110,20 +250,30 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     }
   });
 
-  beforeEach(() => {
-    alumnoId += 1;
+  beforeEach(async () => {
+    fixtures = await crearFixtures();
+    ejerciciosActivos = new Map(
+      [fixtures.principal, fixtures.sinPeso, fixtures.agregado].map(
+        ({ id, ejercicioBancoId }) => [id, ejercicioBancoId],
+      ),
+    );
   });
 
   function nuevoRegistro(fecha = FECHA): RegistroEntrenamiento {
     const registro = RegistroEntrenamiento.crear(
       {
-        alumnoId,
-        diaId: DIA_ID,
+        alumnoId: fixtures.alumno.id,
+        diaId: fixtures.dia.id,
         fecha,
         observacionGeneral: 'Entrenamiento de prueba',
-        ejercicios: [12, 13, 14, 16].map((id) => ({
+        ejercicios: [
+          fixtures.principal,
+          fixtures.sinPeso,
+          fixtures.historico,
+          fixtures.sinSeries,
+        ].map(({ id, ejercicioBancoId }) => ({
           ejercicioRutinaId: id,
-          ejercicioBancoId: id + 100,
+          ejercicioBancoId,
           plan: PLAN,
         })),
       },
@@ -132,25 +282,28 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     registro.aplicarCarga(
       new Map([
         [
-          12,
+          fixtures.principal.id,
           [
             { numero: 1, peso: 72.35, repeticiones: 10 },
             { numero: 3, peso: 0 },
             { numero: 4 },
           ],
         ],
-        [13, [{ numero: 1, repeticiones: 8 }]],
-        [14, [{ numero: 1, peso: 20 }]],
+        [fixtures.sinPeso.id, [{ numero: 1, repeticiones: 8 }]],
+        [fixtures.historico.id, [{ numero: 1, peso: 20 }]],
       ]),
-      new Map([...EJERCICIOS_ACTIVOS, [14, 114]]),
+      new Map([
+        ...ejerciciosActivos,
+        [fixtures.historico.id, fixtures.historico.ejercicioBancoId],
+      ]),
     );
     return registro;
   }
 
   async function buscar() {
     const encontrado = await repositorio.buscarPorAlumnoDiaYFecha(
-      alumnoId,
-      DIA_ID,
+      fixtures.alumno.id,
+      fixtures.dia.id,
       FECHA,
     );
     if (encontrado === null) {
@@ -179,16 +332,183 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
 
   async function estadoAlumno() {
     return conexion!.query(
-      `SELECT r.id, r.version, r.observacion_general, e.id AS ejercicio_id,
-              e.ejercicio_rutina_id, e.plan, e.observacion, s.id AS serie_id,
+      `SELECT r.id, r.alumno_id, r.dia_id, r.fecha::text, r.version,
+              r.observacion_general, e.id AS ejercicio_id,
+              e.ejercicio_rutina_id, e.ejercicio_banco_id, e.plan, e.observacion,
+              s.id AS serie_id,
               s.numero, s.peso::text AS peso, s.repeticiones
          FROM ${registros} r
          LEFT JOIN ${ejercicios} e ON e.registro_entrenamiento_id = r.id
          LEFT JOIN ${series} s ON s.registro_ejercicio_id = e.id
         WHERE r.alumno_id = $1 ORDER BY r.id, e.id, s.numero`,
-      [alumnoId],
+      [fixtures.alumno.id],
     );
   }
+
+  describe('Integridad referencial externa', () => {
+    let claves: {
+      nombre: string;
+      origen: string;
+      columnas: string[];
+      destino: string;
+      columnas_destino: string[];
+      esquema_destino: string;
+      accion_borrado: string;
+    }[];
+
+    beforeAll(async () => {
+      claves = await conexion!.query(
+        `SELECT fk.conname AS nombre, origen.relname AS origen,
+                ARRAY(
+                  SELECT a.attname::text
+                  FROM unnest(fk.conkey) WITH ORDINALITY AS k(numero, orden)
+                  JOIN pg_attribute a ON a.attrelid = fk.conrelid AND a.attnum = k.numero
+                  ORDER BY k.orden
+                ) AS columnas, destino.relname AS destino,
+                ARRAY(
+                  SELECT a.attname::text
+                  FROM unnest(fk.confkey) WITH ORDINALITY AS k(numero, orden)
+                  JOIN pg_attribute a ON a.attrelid = fk.confrelid AND a.attnum = k.numero
+                  ORDER BY k.orden
+                ) AS columnas_destino,
+                nd.nspname AS esquema_destino, fk.confdeltype AS accion_borrado
+           FROM pg_constraint fk
+           JOIN pg_class origen ON origen.oid = fk.conrelid
+           JOIN pg_namespace no ON no.oid = origen.relnamespace
+           JOIN pg_class destino ON destino.oid = fk.confrelid
+           JOIN pg_namespace nd ON nd.oid = destino.relnamespace
+          WHERE fk.contype = 'f' AND no.nspname = $1
+            AND origen.relname IN ('registro_entrenamiento', 'registro_ejercicio')
+            AND (nd.oid <> no.oid OR destino.relname <> 'registro_entrenamiento')`,
+        [esquema],
+      );
+    });
+
+    function nombreClave(origen: string, columna: string) {
+      const clave = claves.find(
+        (fk) => fk.origen === origen && fk.columnas.includes(columna),
+      );
+      if (!clave) {
+        throw new Error(`No se encontró la FK de ${origen}.${columna}.`);
+      }
+      return clave.nombre;
+    }
+
+    it('declara las cuatro FK externas con ON DELETE RESTRICT en el catálogo', () => {
+      expect(claves).toHaveLength(FK_EXTERNAS.length);
+      expect(claves).toEqual(
+        expect.arrayContaining(
+          FK_EXTERNAS.map(({ origen, columna, destino }) =>
+            expect.objectContaining({
+              origen,
+              columnas: [columna],
+              destino,
+              columnas_destino: ['id'],
+              esquema_destino: esquema,
+              accion_borrado: 'r',
+            }),
+          ),
+        ),
+      );
+    });
+
+    it.each(FK_EXTERNAS)(
+      'rechaza $origen.$columna si falta la fila en $destino',
+      async ({ origen, columna, destino }) => {
+        const { registro } = await repositorio.guardar(nuevoRegistro());
+        const [ejercicio] = await filasEjercicios(registro.id);
+        const id =
+          origen === 'registro_entrenamiento' ? registro.id : ejercicio.id;
+        const [{ inexistente }] = await conexion!.query<
+          { inexistente: number }[]
+        >(
+          `SELECT COALESCE(max(id), 0) + 1 AS inexistente FROM "${esquema}".${destino}`,
+        );
+
+        await expect(
+          conexion!.query(
+            `UPDATE "${esquema}".${origen} SET ${columna} = $1 WHERE id = $2`,
+            [inexistente, id],
+          ),
+        ).rejects.toMatchObject({
+          code: '23503',
+          constraint: nombreClave(origen, columna),
+        });
+      },
+    );
+
+    it.each(FK_EXTERNAS)(
+      'impide borrar físicamente $destino y conserva el historial',
+      async ({ origen, columna, destino }) => {
+        const creado = await repositorio.guardar(nuevoRegistro());
+        // El día sin ejercicios evita que la FK de EjercicioRutina rechace el DELETE.
+        if (destino === 'dia_entrenamiento') {
+          await conexion!.query(
+            `INSERT INTO ${registros} (alumno_id, dia_id, fecha) VALUES ($1, $2, $3)`,
+            [fixtures.alumno.id, fixtures.diaSinEjercicios.id, FECHA],
+          );
+        }
+        const ids = {
+          alumno: fixtures.alumno.id,
+          dia_entrenamiento: fixtures.diaSinEjercicios.id,
+          ejercicio_rutina: fixtures.principal.id,
+          ejercicio_banco: fixtures.principal.ejercicioBancoId,
+        };
+        const anterior = await estadoAlumno();
+
+        await expect(
+          conexion!.query(`DELETE FROM "${esquema}".${destino} WHERE id = $1`, [
+            ids[destino],
+          ]),
+        ).rejects.toMatchObject({
+          code: '23503',
+          constraint: nombreClave(origen, columna),
+        });
+        expect(await estadoAlumno()).toEqual(anterior);
+        expect(await buscar()).toEqual(creado);
+      },
+    );
+
+    it('conserva el historial consultable tras dar de baja lógicamente el día y un ejercicio', async () => {
+      const creado = await repositorio.guardar(nuevoRegistro());
+      const id = creado.registro.id!;
+      const lectura = modulo!.get(RegistroLecturaService);
+      const detalle = await lectura.obtenerDetalle(id);
+      const pesos = await lectura.listarPesosPorEjercicio(
+        fixtures.alumno.id,
+        fixtures.principal.ejercicioBancoId,
+      );
+      const fuente = modulo!.get(DataSource);
+      const dias = fuente.getRepository(DiaEntrenamiento);
+      const planificados = fuente.getRepository(EjercicioRutina);
+      await dias.update(fixtures.dia.id, { eliminado: true });
+      await planificados.update(fixtures.principal.id, { eliminado: true });
+
+      expect(await dias.findOneByOrFail({ id: fixtures.dia.id })).toMatchObject(
+        {
+          eliminado: true,
+        },
+      );
+      expect(
+        await planificados.findOneByOrFail({ id: fixtures.principal.id }),
+      ).toMatchObject({ eliminado: true });
+      expect(await buscar()).toEqual(creado);
+      expect(await lectura.listarPorAlumno(fixtures.alumno.id)).toEqual([
+        { id, fecha: FECHA, diaId: fixtures.dia.id },
+      ]);
+      expect(detalle).not.toBeNull();
+      expect(await lectura.obtenerDetalle(id)).toEqual(detalle);
+      expect(pesos.map(({ peso }) => peso).sort((a, b) => a - b)).toEqual([
+        0, 72.35,
+      ]);
+      const pesosTrasLaBaja = await lectura.listarPesosPorEjercicio(
+        fixtures.alumno.id,
+        fixtures.principal.ejercicioBancoId,
+      );
+      expect(pesosTrasLaBaja).toHaveLength(pesos.length);
+      expect(pesosTrasLaBaja).toEqual(expect.arrayContaining(pesos));
+    });
+  });
 
   it('crea y recupera el agregado y conserva los valores SQL', async () => {
     const creado = await repositorio.guardar(nuevoRegistro());
@@ -216,47 +536,47 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     ]);
     expect(await filasEjercicios(id)).toEqual([
       expect.objectContaining({
-        ejercicio_rutina_id: 12,
+        ejercicio_rutina_id: fixtures.principal.id,
         observacion: null,
         plan: PLAN,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 13,
+        ejercicio_rutina_id: fixtures.sinPeso.id,
         observacion: null,
         plan: PLAN,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 14,
+        ejercicio_rutina_id: fixtures.historico.id,
         observacion: null,
         plan: PLAN,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 16,
+        ejercicio_rutina_id: fixtures.sinSeries.id,
         observacion: null,
         plan: PLAN,
       }),
     ]);
     expect(await filasSeries(id)).toEqual([
       expect.objectContaining({
-        ejercicio_rutina_id: 12,
+        ejercicio_rutina_id: fixtures.principal.id,
         numero: 1,
         peso: '72.35',
         repeticiones: 10,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 12,
+        ejercicio_rutina_id: fixtures.principal.id,
         numero: 3,
         peso: '0',
         repeticiones: null,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 13,
+        ejercicio_rutina_id: fixtures.sinPeso.id,
         numero: 1,
         peso: null,
         repeticiones: 8,
       }),
       expect.objectContaining({
-        ejercicio_rutina_id: 14,
+        ejercicio_rutina_id: fixtures.historico.id,
         numero: 1,
         peso: '20',
         repeticiones: null,
@@ -268,13 +588,13 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     const creado = await repositorio.guardar(nuevoRegistro());
     await conexion!.query(
       `UPDATE ${ejercicios} SET observacion = $1
-        WHERE registro_entrenamiento_id = $2 AND ejercicio_rutina_id = 14`,
-      ['Observación histórica', creado.registro.id],
+        WHERE registro_entrenamiento_id = $2 AND ejercicio_rutina_id = $3`,
+      ['Observación histórica', creado.registro.id, fixtures.historico.id],
     );
     const { registro, version } = await buscar();
     expect(
       registro.ejercicios.find(
-        ({ ejercicioRutinaId }) => ejercicioRutinaId === 14,
+        ({ ejercicioRutinaId }) => ejercicioRutinaId === fixtures.historico.id,
       )?.observacion,
     ).toBe('Observación histórica');
     const otro = await repositorio.guardar(nuevoRegistro('2024-02-28'));
@@ -285,17 +605,17 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     registro.aplicarCarga(
       new Map([
         [
-          12,
+          fixtures.principal.id,
           [
             { numero: 1, peso: 80.25 },
             { numero: 5, repeticiones: 6 },
           ],
         ],
-        [13, []],
-        [14, [{ numero: 1, peso: 99 }]],
-        [15, [{ numero: 2, peso: 0 }]],
+        [fixtures.sinPeso.id, []],
+        [fixtures.historico.id, [{ numero: 1, peso: 99 }]],
+        [fixtures.agregado.id, [{ numero: 2, peso: 0 }]],
       ]),
-      EJERCICIOS_ACTIVOS,
+      ejerciciosActivos,
     );
 
     const corregido = await repositorio.guardar(registro, version);
@@ -308,7 +628,7 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     expect(await filasEjercicios(registro.id)).toEqual([
       ...previos,
       expect.objectContaining({
-        ejercicio_rutina_id: 15,
+        ejercicio_rutina_id: fixtures.agregado.id,
         observacion: null,
         plan: null,
         plan_sql_null: true,
@@ -317,14 +637,14 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     expect(await filasSeries(registro.id)).toEqual([
       { ...seriesPrevias[0], peso: '80.25', repeticiones: null },
       expect.objectContaining({
-        ejercicio_rutina_id: 12,
+        ejercicio_rutina_id: fixtures.principal.id,
         numero: 5,
         peso: null,
         repeticiones: 6,
       }),
       seriesPrevias[3],
       expect.objectContaining({
-        ejercicio_rutina_id: 15,
+        ejercicio_rutina_id: fixtures.agregado.id,
         numero: 2,
         peso: '0',
         repeticiones: null,
@@ -334,8 +654,8 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     expect(await filasSeries(otro.registro.id)).toEqual(otrasSeries);
     expect(
       await repositorio.buscarPorAlumnoDiaYFecha(
-        alumnoId,
-        DIA_ID,
+        fixtures.alumno.id,
+        fixtures.dia.id,
         '2024-02-28',
       ),
     ).toEqual(otro);
@@ -353,8 +673,12 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     await expect(
       conexion!.query(
         `INSERT INTO ${ejercicios} (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id)
-       VALUES ($1, 12, 112)`,
-        [registro.id],
+       VALUES ($1, $2, $3)`,
+        [
+          registro.id,
+          fixtures.principal.id,
+          fixtures.principal.ejercicioBancoId,
+        ],
       ),
     ).rejects.toMatchObject({ code: '23505' });
   });
@@ -373,8 +697,10 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
   it('revierte el alta completa si PostgreSQL rechaza la escritura de una serie', async () => {
     const registro = nuevoRegistro();
     registro.aplicarCarga(
-      new Map([[13, [{ numero: 1, repeticiones: 2147483648 }]]]),
-      EJERCICIOS_ACTIVOS,
+      new Map([
+        [fixtures.sinPeso.id, [{ numero: 1, repeticiones: 2147483648 }]],
+      ]),
+      ejerciciosActivos,
     );
     const conteos = () =>
       conexion!.query(
@@ -397,10 +723,10 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     const anterior = await estadoAlumno();
     registro.aplicarCarga(
       new Map([
-        [12, [{ numero: 1, peso: 90 }]],
-        [13, [{ numero: 1, repeticiones: 2147483648 }]],
+        [fixtures.principal.id, [{ numero: 1, peso: 90 }]],
+        [fixtures.sinPeso.id, [{ numero: 1, repeticiones: 2147483648 }]],
       ]),
-      EJERCICIOS_ACTIVOS,
+      ejerciciosActivos,
     );
 
     await expect(repositorio.guardar(registro, version)).rejects.toMatchObject({
@@ -419,8 +745,10 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     const resultados = await Promise.allSettled(
       lecturas.map(({ registro, version }, indice) => {
         registro.aplicarCarga(
-          new Map([[12, [{ numero: 1, peso: pesos[indice] }]]]),
-          EJERCICIOS_ACTIVOS,
+          new Map([
+            [fixtures.principal.id, [{ numero: 1, peso: pesos[indice] }]],
+          ]),
+          ejerciciosActivos,
         );
         return repositorio.guardar(registro, version);
       }),
@@ -471,7 +799,6 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     let idAnterior: number;
     let idMismaFecha: number;
     const fechaAnterior = '2024-02-28';
-    const otroAlumnoId = 1000;
 
     beforeEach(async () => {
       lectura = modulo!.get(RegistroLecturaService);
@@ -482,18 +809,26 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       [{ id: idMismaFecha }] = await conexion!.query<{ id: number }[]>(
         `INSERT INTO ${registros} (alumno_id, dia_id, fecha)
          VALUES ($1, $2, $3) RETURNING id`,
-        [alumnoId, DIA_ID + 1, FECHA],
+        [fixtures.alumno.id, fixtures.otroDia.id, FECHA],
       );
       const [{ id: idOtroAlumno }] = await conexion!.query<{ id: number }[]>(
         `INSERT INTO ${registros} (alumno_id, dia_id, fecha)
          VALUES ($1, $2, $3) RETURNING id`,
-        [otroAlumnoId, alumnoId, FECHA],
+        [fixtures.otroAlumno.id, fixtures.diaOtroAlumno.id, FECHA],
       );
       await conexion!.query(
         `INSERT INTO ${ejercicios}
            (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id)
-         VALUES ($1, 12, 112), ($2, 12, 112), ($2, 99, 199)`,
-        [idMismaFecha, idOtroAlumno],
+         VALUES ($1, $3, $4), ($2, $5, $4), ($2, $6, $7)`,
+        [
+          idMismaFecha,
+          idOtroAlumno,
+          fixtures.alternativo.id,
+          fixtures.alternativo.ejercicioBancoId,
+          fixtures.mismoBancoOtroAlumno.id,
+          fixtures.exclusivoOtroAlumno.id,
+          fixtures.exclusivoOtroAlumno.ejercicioBancoId,
+        ],
       );
       await conexion!.query(
         `INSERT INTO ${series} (registro_ejercicio_id, numero, peso)
@@ -506,16 +841,16 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       await conexion!.query(
         `INSERT INTO ${ejercicios}
            (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id)
-         VALUES ($1, 11, 111)`,
-        [id],
+         VALUES ($1, $2, $3)`,
+        [id, fixtures.sinPlan.id, fixtures.sinPlan.ejercicioBancoId],
       );
     });
 
     it('lista el historial del alumno por fecha e id descendentes', async () => {
-      expect(await lectura.listarPorAlumno(alumnoId)).toStrictEqual([
-        { id: idMismaFecha, fecha: FECHA, diaId: DIA_ID + 1 },
-        { id, fecha: FECHA, diaId: DIA_ID },
-        { id: idAnterior, fecha: fechaAnterior, diaId: DIA_ID },
+      expect(await lectura.listarPorAlumno(fixtures.alumno.id)).toStrictEqual([
+        { id: idMismaFecha, fecha: FECHA, diaId: fixtures.otroDia.id },
+        { id, fecha: FECHA, diaId: fixtures.dia.id },
+        { id: idAnterior, fecha: fechaAnterior, diaId: fixtures.dia.id },
       ]);
       expect(await lectura.listarPorAlumno(0)).toEqual([]);
     });
@@ -524,16 +859,16 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       await conexion!.query(
         `INSERT INTO ${series} (registro_ejercicio_id, numero, repeticiones)
          SELECT id, 2, 8 FROM ${ejercicios}
-         WHERE registro_entrenamiento_id = $1 AND ejercicio_rutina_id = 12`,
-        [id],
+         WHERE registro_entrenamiento_id = $1 AND ejercicio_rutina_id = $2`,
+        [id, fixtures.principal.id],
       );
       const ejercicio = (
-        ejercicioRutinaId: number,
+        planificado: Pick<EjercicioRutina, 'id' | 'ejercicioBancoId'>,
         seriesRealizadas: unknown[],
         plan: typeof PLAN | null = PLAN,
       ) => ({
-        ejercicioRutinaId,
-        ejercicioBancoId: ejercicioRutinaId + 100,
+        ejercicioRutinaId: planificado.id,
+        ejercicioBancoId: planificado.ejercicioBancoId,
         observacion: null,
         plan,
         series: seriesRealizadas,
@@ -541,34 +876,46 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
 
       expect(await lectura.obtenerDetalle(id)).toStrictEqual({
         id,
-        alumnoId,
-        diaId: DIA_ID,
+        alumnoId: fixtures.alumno.id,
+        diaId: fixtures.dia.id,
         fecha: FECHA,
         observacionGeneral: 'Entrenamiento de prueba',
         ejercicios: [
-          ejercicio(12, [
+          ejercicio(fixtures.principal, [
             { numero: 1, peso: 72.35, repeticiones: 10 },
             { numero: 2, peso: null, repeticiones: 8 },
             { numero: 3, peso: 0, repeticiones: null },
           ]),
-          ejercicio(13, [{ numero: 1, peso: null, repeticiones: 8 }]),
-          ejercicio(14, [{ numero: 1, peso: 20, repeticiones: null }]),
-          ejercicio(16, []),
-          ejercicio(11, [], null),
+          ejercicio(fixtures.sinPeso, [
+            { numero: 1, peso: null, repeticiones: 8 },
+          ]),
+          ejercicio(fixtures.historico, [
+            { numero: 1, peso: 20, repeticiones: null },
+          ]),
+          ejercicio(fixtures.sinSeries, []),
+          ejercicio(fixtures.sinPlan, [], null),
         ],
       });
       expect(await lectura.obtenerDetalle(0)).toBeNull();
     });
 
     it('lista ids únicos con peso y conserva los ejercicios históricos', async () => {
-      expect((await lectura.listarEjercicioIdsConPeso(alumnoId)).sort()).toEqual([
-        112, 114,
+      expect(
+        (await lectura.listarEjercicioIdsConPeso(fixtures.alumno.id)).sort(
+          (a, b) => a - b,
+        ),
+      ).toEqual([
+        fixtures.principal.ejercicioBancoId,
+        fixtures.historico.ejercicioBancoId,
       ]);
       expect(await lectura.listarEjercicioIdsConPeso(0)).toEqual([]);
     });
 
     it('lista todos los pesos del ejercicio por fecha, incluso los repetidos y el cero', async () => {
-      const pesos = await lectura.listarPesosPorEjercicio(alumnoId, 112);
+      const pesos = await lectura.listarPesosPorEjercicio(
+        fixtures.alumno.id,
+        fixtures.principal.ejercicioBancoId,
+      );
 
       expect(pesos.map(({ fecha }) => fecha)).toEqual([
         fechaAnterior,
@@ -584,8 +931,18 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
           .sort((a, b) => a - b);
       expect(pesosDelDia(fechaAnterior)).toEqual([0, 72.35]);
       expect(pesosDelDia(FECHA)).toEqual([0, 72.35, 72.35]);
-      expect(await lectura.listarPesosPorEjercicio(alumnoId, 113)).toEqual([]);
-      expect(await lectura.listarPesosPorEjercicio(0, 112)).toEqual([]);
+      expect(
+        await lectura.listarPesosPorEjercicio(
+          fixtures.alumno.id,
+          fixtures.sinPeso.ejercicioBancoId,
+        ),
+      ).toEqual([]);
+      expect(
+        await lectura.listarPesosPorEjercicio(
+          0,
+          fixtures.principal.ejercicioBancoId,
+        ),
+      ).toEqual([]);
     });
   });
 });

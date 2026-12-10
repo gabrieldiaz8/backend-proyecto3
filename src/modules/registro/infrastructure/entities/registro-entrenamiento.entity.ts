@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  ForeignKey,
   OneToMany,
   PrimaryGeneratedColumn,
   Unique,
@@ -17,9 +18,11 @@ export class RegistroEntrenamientoEntity {
   version: number;
 
   @Column({ name: 'alumno_id', type: 'integer' })
+  @ForeignKey('alumno', 'id', { onDelete: 'RESTRICT' })
   alumnoId: number;
 
   @Column({ name: 'dia_id', type: 'integer' })
+  @ForeignKey('dia_entrenamiento', 'id', { onDelete: 'RESTRICT' })
   diaId: number;
 
   @Column({ type: 'date' })

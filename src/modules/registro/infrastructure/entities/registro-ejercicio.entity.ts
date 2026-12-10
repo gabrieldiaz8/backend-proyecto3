@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  ForeignKey,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -30,9 +31,11 @@ export class RegistroEjercicioEntity {
   registro: Relation<RegistroEntrenamientoEntity>;
 
   @Column({ name: 'ejercicio_rutina_id', type: 'integer' })
+  @ForeignKey('ejercicio_rutina', 'id', { onDelete: 'RESTRICT' })
   ejercicioRutinaId: number;
 
   @Column({ name: 'ejercicio_banco_id', type: 'integer' })
+  @ForeignKey('ejercicio_banco', 'id', { onDelete: 'RESTRICT' })
   ejercicioBancoId: number;
 
   @Column({ type: 'text', nullable: true })

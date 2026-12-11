@@ -24,6 +24,7 @@ import { DiaEntrenamiento } from './infrastructure/entities/dia-entrenamiento.en
 import { EjercicioRutina } from './infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from './infrastructure/entities/rutina.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
+import { NombresDiasService } from './infrastructure/services/nombres-dias.service';
 import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
 import { EstructuraRutinaController } from './presentation/estructura-rutina.controller';
 import { PropuestaFechaInicioController } from './presentation/propuesta-fecha-inicio.controller';
@@ -55,6 +56,7 @@ import { RutinaController } from './presentation/rutina.controller';
     ModificarEjercicioUseCase,
     QuitarEjercicioUseCase,
     ObtenerRutinaUseCase,
+    NombresDiasService,
     { provide: EjercicioBancoPort, useClass: BancoEjercicioAdapter },
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },
     {
@@ -62,5 +64,6 @@ import { RutinaController } from './presentation/rutina.controller';
       useClass: IdentidadAlumnoEntrenadorAdapter,
     },
   ],
+  exports: [NombresDiasService],
 })
 export class PlanificacionModule {}

@@ -23,6 +23,8 @@ import { IdentidadAlumnoEntrenadorAdapter } from './infrastructure/adapters/iden
 import { DiaEntrenamiento } from './infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from './infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from './infrastructure/entities/rutina.entity';
+import { SemanaRutina } from './infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from './infrastructure/entities/serie-planificada.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
 import { NombresDiasService } from './infrastructure/services/nombres-dias.service';
 import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
@@ -32,7 +34,13 @@ import { RutinaController } from './presentation/rutina.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Rutina, DiaEntrenamiento, EjercicioRutina]),
+    TypeOrmModule.forFeature([
+      Rutina,
+      DiaEntrenamiento,
+      EjercicioRutina,
+      SemanaRutina,
+      SeriePlanificada,
+    ]),
     CommonModule,
     IdentidadModule,
     BancoModule,

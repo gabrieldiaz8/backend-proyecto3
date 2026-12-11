@@ -469,7 +469,12 @@ describe('Rutina: configuración semanal', () => {
       expect(series(rutina, 12, 3)).toEqual([]);
       expect(rutina.rirDeSemana(1)).toBe(3);
       expect(rutina.rirDeSemana(2)).toBeNull();
-      expect(rutina.semanas.map(({ numero }) => numero)).toEqual([1]);
+      expect(
+        rutina.semanas.map(({ id, numero, rir }) => [id, numero, rir?.valor]),
+      ).toEqual([
+        [51, 1, 3],
+        [52, 2, undefined],
+      ]);
     });
 
     it('US-07: también descarta las series de los ejercicios quitados', () => {

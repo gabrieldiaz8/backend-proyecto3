@@ -330,14 +330,17 @@ export class Rutina {
     return configurada?.rir?.valor ?? null;
   }
 
-  // RN-33: descarta series y RIR de las semanas posteriores a la indicada. No
-  // cambia la duración ni controla registros ni RN-08: eso lo hace quien acorta.
+  // RN-33: descarta series y RIR de las semanas posteriores a la indicada. El
+  // RIR queda en null, como al borrarlo: la semana no se quita. No cambia la
+  // duración ni controla registros ni RN-08: eso lo hace quien acorta.
   descartarSemanasPosteriores(semana: number): void {
     this.estructura = this.estructura.map((dia) =>
       dia.sinSemanasPosteriores(semana),
     );
-    this.semanasConfiguradas = this.semanasConfiguradas.filter(
-      ({ numero }) => numero <= semana,
+    this.semanasConfiguradas = this.semanasConfiguradas.map((actual) =>
+      actual.numero <= semana
+        ? actual
+        : SemanaRutina.crear(actual.numero, null, actual.id),
     );
   }
 

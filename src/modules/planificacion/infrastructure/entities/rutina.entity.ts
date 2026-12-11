@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import type { EstadoPublicacion } from '../../domain/rutina';
 import { DiaEntrenamiento } from './dia-entrenamiento.entity';
+import { SemanaRutina } from './semana-rutina.entity';
 
 @Entity({ name: 'rutina' })
 @Check(
@@ -43,4 +44,9 @@ export class Rutina {
     cascade: ['insert', 'update'],
   })
   dias: DiaEntrenamiento[];
+
+  @OneToMany(() => SemanaRutina, (semana) => semana.rutina, {
+    cascade: ['insert', 'update'],
+  })
+  semanas: SemanaRutina[];
 }

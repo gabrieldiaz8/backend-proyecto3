@@ -12,6 +12,13 @@ import { RutinaMapper } from '../mappers/rutina.mapper';
 // Máximo del tipo integer de PostgreSQL, que es el de los ids.
 const MAX_ID = 2_147_483_647;
 
+// Toda la rutina: el mapper necesita días, ejercicios, series y semanas, y
+// guardar sin las series o semanas cargadas las borraría.
+const RELACIONES = {
+  dias: { ejercicios: { series: true } },
+  semanas: true,
+};
+
 @Injectable()
 export class TypeOrmRutinaRepository extends RutinaRepository {
   constructor(
@@ -35,7 +42,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
 
     const entidad = await this.repositorio.findOne({
       where: { id },
-      relations: { dias: { ejercicios: true } },
+      relations: RELACIONES,
     });
 
     return entidad ? RutinaMapper.aDominio(entidad) : null;
@@ -44,7 +51,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
   async buscarPorAlumno(alumnoId: number): Promise<RutinaGuardada[]> {
     const entidades = await this.repositorio.find({
       where: { alumnoId },
-      relations: { dias: { ejercicios: true } },
+      relations: RELACIONES,
       order: {
         fechaInicio: { direction: 'DESC', nulls: 'LAST' },
         id: 'DESC',
@@ -57,7 +64,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
   async buscarPublicadasPorAlumno(alumnoId: number): Promise<RutinaGuardada[]> {
     const entidades = await this.repositorio.find({
       where: { alumnoId, estadoPublicacion: 'PUBLICADA' },
-      relations: { dias: { ejercicios: true } },
+      relations: RELACIONES,
       order: {
         fechaInicio: { direction: 'DESC', nulls: 'LAST' },
         id: 'DESC',

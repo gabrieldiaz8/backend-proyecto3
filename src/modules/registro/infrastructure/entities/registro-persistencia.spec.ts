@@ -5,6 +5,8 @@ import { Entrenador } from '../../../identidad/infrastructure/entities/entrenado
 import { DiaEntrenamiento } from '../../../planificacion/infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from '../../../planificacion/infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from '../../../planificacion/infrastructure/entities/rutina.entity';
+import { SemanaRutina } from '../../../planificacion/infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from '../../../planificacion/infrastructure/entities/serie-planificada.entity';
 import { RegistroEjercicioEntity } from './registro-ejercicio.entity';
 import { RegistroEntrenamientoEntity } from './registro-entrenamiento.entity';
 import { SerieRealizadaEntity } from './serie-realizada.entity';
@@ -27,6 +29,8 @@ describe('Entidades TypeORM de Registro', () => {
       DiaEntrenamiento,
       EjercicioRutina,
       Rutina,
+      SemanaRutina,
+      SeriePlanificada,
       EjercicioBanco,
     ],
   });

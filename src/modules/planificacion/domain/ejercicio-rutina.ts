@@ -130,13 +130,25 @@ export class EjercicioRutina {
   }
 
   // Reemplaza las series de la semana; el número sale de la posición (1, 2...).
+  // Una serie con el mismo número conserva su id: se actualiza, no se recrea.
   conSeriesDeSemana(
     semana: Semana,
     repeticiones: readonly unknown[],
   ): EjercicioRutina {
-    const nuevas = repeticiones.map((valor, indice) =>
-      SeriePlanificada.crear(semana.valor, indice + 1, valor),
+    const actuales = this.series.filter(
+      (serie) => serie.semana === semana.valor,
     );
+    const nuevas = repeticiones.map((valor, indice) => {
+      const numero = indice + 1;
+      const actual = actuales.find((serie) => serie.numero === numero);
+
+      return SeriePlanificada.crear(
+        semana.valor,
+        numero,
+        valor,
+        actual?.id ?? null,
+      );
+    });
 
     return this.conSeries([
       ...this.series.filter((serie) => serie.semana !== semana.valor),

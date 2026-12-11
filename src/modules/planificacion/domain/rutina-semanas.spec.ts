@@ -61,9 +61,9 @@ const crearRutina = (
         eliminado: false,
         ejercicios: [
           crearEjercicio(11, 1, [
-            { semana: 1, numero: 2, repeticiones: 10 },
-            { semana: 1, numero: 1, repeticiones: 12 },
-            { semana: 2, numero: 1, repeticiones: 8 },
+            { id: 101, semana: 1, numero: 2, repeticiones: 10 },
+            { id: 102, semana: 1, numero: 1, repeticiones: 12 },
+            { id: 103, semana: 2, numero: 1, repeticiones: 8 },
           ]),
           crearEjercicio(12, 2),
           crearEjercicio(13, 3, [], true),
@@ -148,6 +148,37 @@ describe('Rutina: configuración semanal', () => {
         { numero: 2, repeticiones: 12 },
         { numero: 3, repeticiones: 10 },
       ]);
+    });
+
+    it('US-07: conserva el id de las series que siguen y deja sin id las nuevas', () => {
+      const rutina = crearRutina();
+      const [primera, segunda] = ejercicio(rutina, 11)
+        .series.filter(({ semana }) => semana === 1)
+        .sort((a, b) => a.numero - b.numero);
+
+      rutina.configurarSeries(11, 1, [15, 12, 10], HOY);
+
+      expect(
+        ejercicio(rutina, 11)
+          .series.filter(({ semana }) => semana === 1)
+          .map(({ id, numero }) => [id, numero]),
+      ).toEqual([
+        [primera.id, 1],
+        [segunda.id, 2],
+        [null, 3],
+      ]);
+    });
+
+    it('US-07: no reutiliza ids de otra semana', () => {
+      const rutina = crearRutina();
+
+      rutina.configurarSeries(11, 3, [10], HOY);
+
+      expect(
+        ejercicio(rutina, 11)
+          .series.filter(({ semana }) => semana === 3)
+          .map(({ id }) => id),
+      ).toEqual([null]);
     });
 
     it('US-07: quitar una serie es enviar la lista sin ella', () => {
@@ -301,6 +332,28 @@ describe('Rutina: configuración semanal', () => {
       expect(rutina.rirDeSemana(1)).toBe(3);
     });
 
+    it('US-07: cambiar o borrar el RIR conserva el id de la semana', () => {
+      const rutina = crearRutina(null, [{ id: 51, numero: 1, rir: 2 }]);
+
+      rutina.configurarRir(1, 3, HOY);
+      expect(rutina.semanas.map(({ id, numero }) => [id, numero])).toEqual([
+        [51, 1],
+      ]);
+
+      rutina.configurarRir(1, null, HOY);
+      expect(rutina.semanas.map(({ id, rir }) => [id, rir])).toEqual([
+        [51, null],
+      ]);
+    });
+
+    it('US-07: una semana nueva no tiene id', () => {
+      const rutina = crearRutina();
+
+      rutina.configurarRir(2, 1, HOY);
+
+      expect(rutina.semanas.map(({ id }) => id)).toEqual([null]);
+    });
+
     it('US-07: acepta RIR 0', () => {
       const rutina = crearRutina();
 
@@ -310,7 +363,7 @@ describe('Rutina: configuración semanal', () => {
     });
 
     it('US-07: null borra el RIR', () => {
-      const rutina = crearRutina(null, [{ numero: 1, rir: 2 }]);
+      const rutina = crearRutina(null, [{ id: 51, numero: 1, rir: 2 }]);
 
       rutina.configurarRir(1, null, HOY);
 
@@ -318,7 +371,7 @@ describe('Rutina: configuración semanal', () => {
     });
 
     it('US-07: el RIR de una semana no afecta a las otras', () => {
-      const rutina = crearRutina(null, [{ numero: 2, rir: 1 }]);
+      const rutina = crearRutina(null, [{ id: 52, numero: 2, rir: 1 }]);
 
       rutina.configurarRir(1, 3, HOY);
 
@@ -343,7 +396,7 @@ describe('Rutina: configuración semanal', () => {
       ['como texto', '2'],
       ['ausente', undefined],
     ])('US-07: rechaza un RIR %s y no lo cambia', (_caso, rir) => {
-      const rutina = crearRutina(null, [{ numero: 1, rir: 2 }]);
+      const rutina = crearRutina(null, [{ id: 51, numero: 1, rir: 2 }]);
 
       esperarError(
         () => rutina.configurarRir(1, rir, HOY),
@@ -404,8 +457,8 @@ describe('Rutina: configuración semanal', () => {
   describe('descartarSemanasPosteriores (RN-33)', () => {
     it('US-07: borra series y RIR de las semanas posteriores y conserva el resto', () => {
       const rutina = crearRutina(null, [
-        { numero: 1, rir: 3 },
-        { numero: 2, rir: 2 },
+        { id: 51, numero: 1, rir: 3 },
+        { id: 52, numero: 2, rir: 2 },
       ]);
       rutina.configurarSeries(12, 3, [10], HOY);
 
@@ -439,7 +492,7 @@ describe('Rutina: configuración semanal', () => {
               crearEjercicio(
                 13,
                 1,
-                [{ semana: 3, numero: 1, repeticiones: 10 }],
+                [{ id: 104, semana: 3, numero: 1, repeticiones: 10 }],
                 true,
               ),
             ],
@@ -454,7 +507,7 @@ describe('Rutina: configuración semanal', () => {
   });
 
   it('US-07: publicar conserva la configuración semanal', () => {
-    const borrador = crearRutina(null, [{ numero: 1, rir: 2 }]);
+    const borrador = crearRutina(null, [{ id: 51, numero: 1, rir: 2 }]);
 
     const publicada = borrador.publicar(INICIO_FUTURA, false);
 

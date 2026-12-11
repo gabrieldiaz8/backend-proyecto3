@@ -39,22 +39,30 @@ export class Rir {
 }
 
 export interface DatosSemanaRutina {
+  id: number;
   numero: number;
   rir: number | null;
 }
 
-// RN-22: el RIR es único por semana y común a todos los ejercicios.
+// RN-22: el RIR es único por semana y común a todos los ejercicios. El id es
+// null hasta que se guarda.
 export class SemanaRutina {
   private constructor(
+    public readonly id: number | null,
     public readonly numero: number,
     public readonly rir: Rir | null,
   ) {}
 
-  static crear(numero: number, rir: unknown): SemanaRutina {
-    return new SemanaRutina(numero, Rir.crear(rir));
+  // Con id, cambia el RIR de una semana ya guardada.
+  static crear(
+    numero: number,
+    rir: unknown,
+    id: number | null = null,
+  ): SemanaRutina {
+    return new SemanaRutina(id, numero, Rir.crear(rir));
   }
 
   static reconstituir(datos: DatosSemanaRutina): SemanaRutina {
-    return SemanaRutina.crear(datos.numero, datos.rir);
+    return SemanaRutina.crear(datos.numero, datos.rir, datos.id);
   }
 }

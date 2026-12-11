@@ -310,7 +310,10 @@ export class Rutina {
     this.asegurarEditable(hoy);
 
     const { valor: numero } = this.semanaValida(semana);
-    const configurada = SemanaRutina.crear(numero, rir);
+    const actual = this.semanasConfiguradas.find(
+      (semanaRutina) => semanaRutina.numero === numero,
+    );
+    const configurada = SemanaRutina.crear(numero, rir, actual?.id ?? null);
 
     this.semanasConfiguradas = [
       ...this.semanasConfiguradas.filter((actual) => actual.numero !== numero),

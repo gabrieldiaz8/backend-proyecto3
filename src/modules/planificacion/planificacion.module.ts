@@ -5,6 +5,8 @@ import { CommonModule } from '../common/common.module';
 import { IdentidadModule } from '../identidad/identidad.module';
 import { AgregarDiaUseCase } from './application/agregar-dia.use-case';
 import { AgregarEjercicioUseCase } from './application/agregar-ejercicio.use-case';
+import { ConfigurarRirUseCase } from './application/configurar-rir.use-case';
+import { ConfigurarSeriesUseCase } from './application/configurar-series.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
 import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
 import { ModificarEjercicioUseCase } from './application/modificar-ejercicio.use-case';
@@ -23,6 +25,8 @@ import { IdentidadAlumnoEntrenadorAdapter } from './infrastructure/adapters/iden
 import { DiaEntrenamiento } from './infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from './infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from './infrastructure/entities/rutina.entity';
+import { SemanaRutina } from './infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from './infrastructure/entities/serie-planificada.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
 import { NombresDiasService } from './infrastructure/services/nombres-dias.service';
 import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
@@ -32,7 +36,13 @@ import { RutinaController } from './presentation/rutina.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Rutina, DiaEntrenamiento, EjercicioRutina]),
+    TypeOrmModule.forFeature([
+      Rutina,
+      DiaEntrenamiento,
+      EjercicioRutina,
+      SemanaRutina,
+      SeriePlanificada,
+    ]),
     CommonModule,
     IdentidadModule,
     BancoModule,
@@ -56,6 +66,8 @@ import { RutinaController } from './presentation/rutina.controller';
     ModificarEjercicioUseCase,
     QuitarEjercicioUseCase,
     ObtenerRutinaUseCase,
+    ConfigurarSeriesUseCase,
+    ConfigurarRirUseCase,
     NombresDiasService,
     { provide: EjercicioBancoPort, useClass: BancoEjercicioAdapter },
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },

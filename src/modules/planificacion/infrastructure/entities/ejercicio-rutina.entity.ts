@@ -3,9 +3,11 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { DiaEntrenamiento } from './dia-entrenamiento.entity';
+import { SeriePlanificada } from './serie-planificada.entity';
 
 @Entity({ name: 'ejercicio_rutina' })
 export class EjercicioRutina {
@@ -35,4 +37,9 @@ export class EjercicioRutina {
 
   @Column({ type: 'boolean', default: false })
   eliminado: boolean;
+
+  @OneToMany(() => SeriePlanificada, (serie) => serie.ejercicio, {
+    cascade: ['insert', 'update'],
+  })
+  series: SeriePlanificada[];
 }

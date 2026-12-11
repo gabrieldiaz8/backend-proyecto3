@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
 import { ERROR_SIN_PERMISO_ROL } from '../../common/domain/mensajes-error';
@@ -20,8 +21,12 @@ import {
   AgregarEjercicioSalida,
   AgregarEjercicioUseCase,
 } from '../application/agregar-ejercicio.use-case';
+import { ConfigurarRirUseCase } from '../application/configurar-rir.use-case';
+import { ConfigurarSeriesUseCase } from '../application/configurar-series.use-case';
 import { AgregarDiaDto } from '../application/dto/agregar-dia.dto';
 import { AgregarEjercicioDto } from '../application/dto/agregar-ejercicio.dto';
+import { ConfigurarRirDto } from '../application/dto/configurar-rir.dto';
+import { ConfigurarSeriesDto } from '../application/dto/configurar-series.dto';
 import { ModificarDiaDto } from '../application/dto/modificar-dia.dto';
 import { ModificarEjercicioDto } from '../application/dto/modificar-ejercicio.dto';
 import { ModificarDiaUseCase } from '../application/modificar-dia.use-case';
@@ -37,8 +42,13 @@ const entrenadorDe = (usuario: UsuarioAutenticado): number => {
   return usuario.entrenadorId;
 };
 
-// Días de entrenamiento y ejercicios de una rutina (US-06). El entrenador sale
-// del token y el alumno, de la rutina.
+// La semana no es un id: si no es un número, la valida el dominio y responde
+// 422 "La semana no es válida.", no 404.
+const semanaDeRuta = (valor: string): unknown =>
+  /^\d+$/.test(valor) ? Number(valor) : valor;
+
+// Días de entrenamiento y ejercicios de una rutina (US-06), y sus series y RIR
+// por semana (US-07). El entrenador sale del token y el alumno, de la rutina.
 @Controller('rutinas/:id')
 @Roles('ENTRENADOR')
 export class EstructuraRutinaController {
@@ -49,6 +59,8 @@ export class EstructuraRutinaController {
     private readonly agregarEjercicioUseCase: AgregarEjercicioUseCase,
     private readonly modificarEjercicioUseCase: ModificarEjercicioUseCase,
     private readonly quitarEjercicioUseCase: QuitarEjercicioUseCase,
+    private readonly configurarSeriesUseCase: ConfigurarSeriesUseCase,
+    private readonly configurarRirUseCase: ConfigurarRirUseCase,
   ) {}
 
   @Post('dias')
@@ -142,6 +154,43 @@ export class EstructuraRutinaController {
       entrenadorId: entrenadorDe(usuario),
       rutinaId: idDeRuta(id),
       ejercicioId: idDeRuta(ejercicioId),
+    });
+  }
+
+  // Reemplaza las series del ejercicio en esa semana. Responde 200 sin cuerpo.
+  @Put('ejercicios/:ejercicio_rutina_id/semanas/:semana')
+  @HttpCode(HttpStatus.OK)
+  async configurarSeries(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+    @Param('ejercicio_rutina_id') ejercicioId: string,
+    @Param('semana') semana: string,
+    @Body() dto: ConfigurarSeriesDto,
+  ): Promise<void> {
+    await this.configurarSeriesUseCase.ejecutar({
+      entrenadorId: entrenadorDe(usuario),
+      rutinaId: idDeRuta(id),
+      ejercicioId: idDeRuta(ejercicioId),
+      semana: semanaDeRuta(semana),
+      series: dto.series,
+    });
+  }
+
+  // Fija el RIR de la semana para toda la rutina; null lo borra. Responde 200
+  // sin cuerpo.
+  @Put('semanas/:semana/rir')
+  @HttpCode(HttpStatus.OK)
+  async configurarRir(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+    @Param('semana') semana: string,
+    @Body() dto: ConfigurarRirDto,
+  ): Promise<void> {
+    await this.configurarRirUseCase.ejecutar({
+      entrenadorId: entrenadorDe(usuario),
+      rutinaId: idDeRuta(id),
+      semana: semanaDeRuta(semana),
+      rir: dto.rir,
     });
   }
 }

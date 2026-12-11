@@ -9,6 +9,8 @@ import { Entrenador } from '../src/modules/identidad/infrastructure/entities/ent
 import { DiaEntrenamiento } from '../src/modules/planificacion/infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from '../src/modules/planificacion/infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
+import { SemanaRutina } from '../src/modules/planificacion/infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from '../src/modules/planificacion/infrastructure/entities/serie-planificada.entity';
 import { RegistroEntrenamiento } from '../src/modules/registro/domain/registro-entrenamiento';
 import {
   ConflictoVersionRegistroEntrenamiento,
@@ -24,6 +26,8 @@ const ENTIDADES_EXTERNAS = [
   Rutina,
   DiaEntrenamiento,
   EjercicioRutina,
+  SemanaRutina,
+  SeriePlanificada,
   EjercicioBanco,
 ];
 const TABLAS_EXTERNAS = [
@@ -33,6 +37,8 @@ const TABLAS_EXTERNAS = [
   'ejercicio_rutina',
   'entrenador',
   'rutina',
+  'semana_rutina',
+  'serie_planificada',
 ];
 const TABLAS_REGISTRO = [
   'registro_ejercicio',

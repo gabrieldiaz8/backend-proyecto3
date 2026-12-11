@@ -21,6 +21,18 @@ describe('RutinaRepository con PostgreSQL (e2e)', () => {
 
   const borrarRutinasDelAlumno = async () => {
     await dataSource.query(
+      `DELETE FROM serie_planificada WHERE ejercicio_rutina_id IN (
+         SELECT e.id FROM ejercicio_rutina e
+         JOIN dia_entrenamiento d ON d.id = e.dia_id
+         JOIN rutina r ON r.id = d.rutina_id WHERE r.alumno_id = $1)`,
+      [ALUMNO_ID],
+    );
+    await dataSource.query(
+      `DELETE FROM semana_rutina WHERE rutina_id IN (
+         SELECT id FROM rutina WHERE alumno_id = $1)`,
+      [ALUMNO_ID],
+    );
+    await dataSource.query(
       `DELETE FROM ejercicio_rutina WHERE dia_id IN (
          SELECT d.id FROM dia_entrenamiento d
          JOIN rutina r ON r.id = d.rutina_id WHERE r.alumno_id = $1)`,
@@ -48,6 +60,29 @@ describe('RutinaRepository con PostgreSQL (e2e)', () => {
       [rutinaId],
     );
     return { dias: Number(fila.dias), ejercicios: Number(fila.ejercicios) };
+  };
+
+  // Filas de la configuración semanal: series (id, semana, número, reps) y
+  // semanas (id, número, RIR), ordenadas.
+  const filasSemanales = async (rutinaId: number) => {
+    const series = await dataSource.query<
+      { id: number; semana: number; numero: number; repeticiones: number }[]
+    >(
+      `SELECT s.id, s.semana, s.numero, s.repeticiones
+         FROM serie_planificada s
+         JOIN ejercicio_rutina e ON e.id = s.ejercicio_rutina_id
+         JOIN dia_entrenamiento d ON d.id = e.dia_id
+        WHERE d.rutina_id = $1
+        ORDER BY e.id, s.semana, s.numero`,
+      [rutinaId],
+    );
+    const semanas = await dataSource.query<
+      { id: number; numero: number; rir: number | null }[]
+    >(
+      'SELECT id, numero, rir FROM semana_rutina WHERE rutina_id = $1 ORDER BY numero',
+      [rutinaId],
+    );
+    return { series, semanas };
   };
 
   const diaPorNombre = (rutina: Rutina, nombre: string) => {
@@ -230,5 +265,177 @@ describe('RutinaRepository con PostgreSQL (e2e)', () => {
     ['decimal', 1.5],
   ])('US-06: buscarPorId devuelve null con un id %s', async (_caso, id) => {
     await expect(repositorio.buscarPorId(id)).resolves.toBeNull();
+  });
+
+  describe('configuración semanal (US-07)', () => {
+    // Rutina con estructura, series de 2 ejercicios y RIR de las semanas 1 y 2.
+    const guardarConfiguracion = async () => {
+      const guardada = await guardarRutinaConEstructura();
+      const [primero, segundo] = diaPorNombre(guardada, 'Día A').ejercicios;
+      guardada.configurarSeries(primero.id!, 1, [12, 10], HOY);
+      guardada.configurarSeries(primero.id!, 2, [8], HOY);
+      guardada.configurarSeries(segundo.id!, 1, [15], HOY);
+      guardada.configurarRir(1, 3, HOY);
+      guardada.configurarRir(2, 2, HOY);
+      const conConfiguracion = await repositorio.guardar(guardada);
+      return {
+        rutina: conConfiguracion,
+        primeroId: primero.id!,
+        segundoId: segundo.id!,
+      };
+    };
+
+    const ejercicioDe = (rutina: Rutina, id: number) =>
+      rutina.dias.flatMap((d) => d.ejercicios).find((e) => e.id === id)!;
+
+    it('US-07: guarda las series y el RIR y buscarPorId los trae', async () => {
+      const { rutina, primeroId, segundoId } = await guardarConfiguracion();
+
+      const encontrada = (await repositorio.buscarPorId(rutina.id))!;
+
+      expect(ejercicioDe(encontrada, primeroId).seriesDeSemana(1)).toEqual([
+        { numero: 1, repeticiones: 12 },
+        { numero: 2, repeticiones: 10 },
+      ]);
+      expect(ejercicioDe(encontrada, primeroId).seriesDeSemana(2)).toEqual([
+        { numero: 1, repeticiones: 8 },
+      ]);
+      expect(ejercicioDe(encontrada, segundoId).seriesDeSemana(1)).toEqual([
+        { numero: 1, repeticiones: 15 },
+      ]);
+      expect(encontrada.rirDeSemana(1)).toBe(3);
+      expect(encontrada.rirDeSemana(2)).toBe(2);
+      expect(encontrada.rirDeSemana(3)).toBeNull();
+    });
+
+    it('US-07: buscarPorAlumno y buscarPublicadasPorAlumno traen la configuración', async () => {
+      const { rutina, primeroId } = await guardarConfiguracion();
+      await repositorio.guardar(rutina.publicar('2026-12-14', true));
+
+      const [porAlumno] = await repositorio.buscarPorAlumno(ALUMNO_ID);
+      const [publicada] =
+        await repositorio.buscarPublicadasPorAlumno(ALUMNO_ID);
+
+      for (const encontrada of [porAlumno, publicada]) {
+        expect(
+          ejercicioDe(encontrada, primeroId).seriesDeSemana(1),
+        ).toHaveLength(2);
+        expect(encontrada.rirDeSemana(1)).toBe(3);
+      }
+    });
+
+    it('US-07: reemplazar actualiza las series que siguen, inserta las nuevas y borra las que sobran', async () => {
+      const { rutina, primeroId } = await guardarConfiguracion();
+      const antes = (await filasSemanales(rutina.id)).series;
+
+      const cargada = (await repositorio.buscarPorId(rutina.id))!;
+      cargada.configurarSeries(primeroId, 1, [20, 18, 16], HOY);
+      cargada.configurarSeries(primeroId, 2, [], HOY);
+      await repositorio.guardar(cargada);
+
+      // Antes: [semana 1 n1, semana 1 n2, semana 2 n1] del primero y la del segundo.
+      const { series } = await filasSemanales(rutina.id);
+      expect(
+        series.map(({ semana, numero, repeticiones }) => [
+          semana,
+          numero,
+          repeticiones,
+        ]),
+      ).toEqual([
+        [1, 1, 20],
+        [1, 2, 18],
+        [1, 3, 16],
+        [1, 1, 15],
+      ]);
+      // Las series 1 y 2 de la semana 1 conservan su fila; la 3 es nueva.
+      expect(series.map(({ id }) => id)).toEqual([
+        antes[0].id,
+        antes[1].id,
+        expect.any(Number),
+        antes[3].id,
+      ]);
+      // La serie de la semana 2 se borró de verdad.
+      expect(series.some(({ id }) => id === antes[2].id)).toBe(false);
+    });
+
+    it('US-07: repetir el mismo envío no cambia las filas', async () => {
+      const { rutina, primeroId } = await guardarConfiguracion();
+      const antes = await filasSemanales(rutina.id);
+
+      const cargada = (await repositorio.buscarPorId(rutina.id))!;
+      cargada.configurarSeries(primeroId, 1, [12, 10], HOY);
+      cargada.configurarRir(1, 3, HOY);
+      await repositorio.guardar(cargada);
+
+      expect(await filasSemanales(rutina.id)).toEqual(antes);
+    });
+
+    it('US-07: borrar el RIR deja la fila de la semana con NULL', async () => {
+      const { rutina } = await guardarConfiguracion();
+      const antes = (await filasSemanales(rutina.id)).semanas;
+
+      const cargada = (await repositorio.buscarPorId(rutina.id))!;
+      cargada.configurarRir(1, null, HOY);
+      await repositorio.guardar(cargada);
+
+      expect((await filasSemanales(rutina.id)).semanas).toEqual([
+        { id: antes[0].id, numero: 1, rir: null },
+        { id: antes[1].id, numero: 2, rir: 2 },
+      ]);
+      expect(
+        (await repositorio.buscarPorId(rutina.id))!.rirDeSemana(1),
+      ).toBeNull();
+    });
+
+    it('US-07: descartar semanas borra sus series y deja su RIR en NULL', async () => {
+      const { rutina } = await guardarConfiguracion();
+
+      const cargada = (await repositorio.buscarPorId(rutina.id))!;
+      cargada.descartarSemanasPosteriores(1);
+      await repositorio.guardar(cargada);
+
+      const { series, semanas } = await filasSemanales(rutina.id);
+      expect(series.every(({ semana }) => semana === 1)).toBe(true);
+      expect(series).toHaveLength(3);
+      expect(semanas.map(({ numero, rir }) => [numero, rir])).toEqual([
+        [1, 3],
+        [2, null],
+      ]);
+    });
+
+    it('US-07: guardar otra modificación de la rutina no borra la configuración', async () => {
+      const { rutina } = await guardarConfiguracion();
+      const antes = await filasSemanales(rutina.id);
+
+      const cargada = (await repositorio.buscarPorId(rutina.id))!;
+      cargada.modificarDia(
+        diaPorNombre(cargada, 'Día A').id,
+        { nombre: 'Día X' },
+        HOY,
+      );
+      await repositorio.guardar(cargada);
+
+      expect(await filasSemanales(rutina.id)).toEqual(antes);
+    });
+
+    it('US-07: guardar una rutina sin su estructura ni semanas cargadas no borra la configuración', async () => {
+      const { rutina } = await guardarConfiguracion();
+      const antes = await filasSemanales(rutina.id);
+
+      await repositorio.guardar(
+        Rutina.reconstituir({
+          id: rutina.id,
+          alumnoId: ALUMNO_ID,
+          nombre: 'Fuerza renombrada',
+          descripcion: null,
+          fechaInicio: null,
+          fechaInicioFijada: false,
+          duracionSemanas: 4,
+          estadoPublicacion: 'BORRADOR',
+        }),
+      );
+
+      expect(await filasSemanales(rutina.id)).toEqual(antes);
+    });
   });
 });

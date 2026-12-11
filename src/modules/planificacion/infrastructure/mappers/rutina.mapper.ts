@@ -2,12 +2,16 @@ import { DiaEntrenamiento } from '../../domain/dia-entrenamiento';
 import { EjercicioRutina } from '../../domain/ejercicio-rutina';
 import { Rutina } from '../../domain/rutina';
 import { RutinaGuardada } from '../../domain/rutina.repository';
+import { SemanaRutina } from '../../domain/semana-rutina';
+import { SeriePlanificada } from '../../domain/serie-planificada';
 import { DiaEntrenamiento as DiaEntrenamientoEntity } from '../entities/dia-entrenamiento.entity';
 import { EjercicioRutina as EjercicioRutinaEntity } from '../entities/ejercicio-rutina.entity';
 import { Rutina as RutinaEntity } from '../entities/rutina.entity';
+import { SemanaRutina as SemanaRutinaEntity } from '../entities/semana-rutina.entity';
+import { SeriePlanificada as SeriePlanificadaEntity } from '../entities/serie-planificada.entity';
 
 export class RutinaMapper {
-  // La entidad debe venir con sus días y ejercicios cargados.
+  // La entidad debe venir con sus días, ejercicios, series y semanas cargados.
   static aDominio(entidad: RutinaEntity): RutinaGuardada {
     return Rutina.reconstituir({
       id: entidad.id,
@@ -19,6 +23,11 @@ export class RutinaMapper {
       duracionSemanas: entidad.duracionSemanas,
       estadoPublicacion: entidad.estadoPublicacion,
       dias: entidad.dias.map((dia) => RutinaMapper.diaADominio(dia)),
+      semanas: entidad.semanas.map(({ id, numero, rir }) => ({
+        id,
+        numero,
+        rir,
+      })),
     }) as RutinaGuardada;
   }
 
@@ -39,6 +48,9 @@ export class RutinaMapper {
     entidad.dias = rutina.todosLosDias.map((dia) =>
       RutinaMapper.diaAEntidad(dia),
     );
+    entidad.semanas = rutina.semanas.map((semana) =>
+      RutinaMapper.semanaAEntidad(semana),
+    );
 
     return entidad;
   }
@@ -57,6 +69,14 @@ export class RutinaMapper {
           descansoSegundos: ejercicio.descansoSegundos,
           indicaciones: ejercicio.indicaciones,
           eliminado: ejercicio.eliminado,
+          series: ejercicio.series.map(
+            ({ id, semana, numero, repeticiones }) => ({
+              id,
+              semana,
+              numero,
+              repeticiones,
+            }),
+          ),
         }),
       ),
     });
@@ -93,6 +113,38 @@ export class RutinaMapper {
     entidad.descansoSegundos = ejercicio.descansoSegundos?.valor ?? null;
     entidad.indicaciones = ejercicio.indicaciones?.valor ?? null;
     entidad.eliminado = ejercicio.eliminado;
+    entidad.series = ejercicio.series.map((serie) =>
+      RutinaMapper.serieAEntidad(serie),
+    );
+
+    return entidad;
+  }
+
+  private static serieAEntidad(
+    serie: SeriePlanificada,
+  ): SeriePlanificadaEntity {
+    const entidad = new SeriePlanificadaEntity();
+
+    if (serie.id !== null) {
+      entidad.id = serie.id;
+    }
+
+    entidad.semana = serie.semana;
+    entidad.numero = serie.numero;
+    entidad.repeticiones = serie.repeticiones.valor;
+
+    return entidad;
+  }
+
+  private static semanaAEntidad(semana: SemanaRutina): SemanaRutinaEntity {
+    const entidad = new SemanaRutinaEntity();
+
+    if (semana.id !== null) {
+      entidad.id = semana.id;
+    }
+
+    entidad.numero = semana.numero;
+    entidad.rir = semana.rir?.valor ?? null;
 
     return entidad;
   }

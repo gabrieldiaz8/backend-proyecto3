@@ -216,6 +216,69 @@ describe('ObtenerRutinaUseCase (US-06, CU-06)', () => {
     expect(repositorio.guardadas).toBe(0);
   });
 
+  it('US-07: incluye solo las semanas con RIR y, por ejercicio, las semanas con series', async () => {
+    const rutina = Rutina.reconstituir({
+      id: RUTINA_ID,
+      alumnoId: ALUMNO_ID,
+      nombre: 'Hipertrofia 1',
+      descripcion: null,
+      fechaInicio: null,
+      fechaInicioFijada: false,
+      duracionSemanas: 4,
+      estadoPublicacion: 'BORRADOR',
+      // La semana 2 tuvo RIR y se borró: no tiene configuración.
+      semanas: [
+        { id: 53, numero: 3, rir: 0 },
+        { id: 52, numero: 2, rir: null },
+        { id: 51, numero: 1, rir: 2 },
+      ],
+      dias: [
+        DiaEntrenamiento.reconstituir({
+          id: 5,
+          nombre: 'Día Pierna',
+          orden: 1,
+          eliminado: false,
+          ejercicios: [
+            EjercicioRutina.reconstituir({
+              id: 31,
+              ejercicioBancoId: 8,
+              orden: 1,
+              descansoSegundos: null,
+              indicaciones: null,
+              eliminado: false,
+              series: [
+                { id: 73, semana: 3, numero: 1, repeticiones: 6 },
+                { id: 72, semana: 1, numero: 2, repeticiones: 10 },
+                { id: 71, semana: 1, numero: 1, repeticiones: 12 },
+              ],
+            }),
+            ejercicio(34, 9, 2),
+          ],
+        }),
+      ],
+    }) as RutinaGuardada;
+    const { useCase } = crearEscenario(rutina);
+
+    const respuesta = await useCase.ejecutar(base);
+
+    expect(respuesta.semanas).toEqual([
+      { numero: 1, rir: 2 },
+      { numero: 3, rir: 0 },
+    ]);
+    const [conSeries, sinSeries] = respuesta.dias[0].ejercicios;
+    expect(conSeries.semanas).toEqual([
+      {
+        numero: 1,
+        series: [
+          { numero: 1, repeticiones: 12 },
+          { numero: 2, repeticiones: 10 },
+        ],
+      },
+      { numero: 3, series: [{ numero: 1, repeticiones: 6 }] },
+    ]);
+    expect(sinSeries.semanas).toEqual([]);
+  });
+
   it('pide los datos del banco en una sola consulta, sin repetidos ni eliminados', async () => {
     const { useCase, banco } = crearEscenario();
 

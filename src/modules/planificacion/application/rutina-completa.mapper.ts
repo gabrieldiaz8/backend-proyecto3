@@ -1,9 +1,15 @@
 import { EjercicioBancoResumen } from '../domain/ejercicio-banco.port';
+import { EjercicioRutina } from '../domain/ejercicio-rutina';
 import { RutinaGuardada } from '../domain/rutina.repository';
-import { RutinaCompletaDto } from './dto/rutina-completa.dto';
+import {
+  RutinaCompletaDto,
+  SemanaEjercicioDto,
+  SemanaRutinaDto,
+} from './dto/rutina-completa.dto';
 
 // Arma la respuesta del GET de la rutina completa. Solo días y ejercicios
-// activos, en orden. Semanas y series quedan vacías hasta US-07.
+// activos, en orden, y solo las semanas con configuración: con RIR en la rutina
+// y con series en cada ejercicio (US-07).
 export class RutinaCompletaMapper {
   static aDto(
     rutina: RutinaGuardada,
@@ -22,7 +28,7 @@ export class RutinaCompletaMapper {
       fecha_inicio: rutina.fechaInicio,
       fecha_fin: rutina.fechaFin(),
       fecha_inicio_fijada: rutina.fechaInicioFijada,
-      semanas: [],
+      semanas: RutinaCompletaMapper.semanasConRir(rutina),
       dias: rutina.dias.map((dia) => ({
         id: RutinaCompletaMapper.idGuardado(dia.id),
         nombre: dia.nombre.valor,
@@ -47,11 +53,36 @@ export class RutinaCompletaMapper {
             orden: ejercicio.orden,
             descanso_segundos: ejercicio.descansoSegundos?.valor ?? null,
             indicaciones: ejercicio.indicaciones?.valor ?? null,
-            semanas: [],
+            semanas: RutinaCompletaMapper.semanasConSeries(
+              ejercicio,
+              rutina.duracionSemanas.valor,
+            ),
           };
         }),
       })),
     };
+  }
+
+  private static semanasConRir(rutina: RutinaGuardada): SemanaRutinaDto[] {
+    return rutina.semanas
+      .filter(({ numero }) => numero <= rutina.duracionSemanas.valor)
+      .flatMap(({ numero, rir }) =>
+        rir === null ? [] : [{ numero, rir: rir.valor }],
+      );
+  }
+
+  private static semanasConSeries(
+    ejercicio: EjercicioRutina,
+    duracionSemanas: number,
+  ): SemanaEjercicioDto[] {
+    const numeros = [...new Set(ejercicio.series.map(({ semana }) => semana))]
+      .filter((numero) => numero <= duracionSemanas)
+      .sort((a, b) => a - b);
+
+    return numeros.map((numero) => ({
+      numero,
+      series: ejercicio.seriesDeSemana(numero),
+    }));
   }
 
   private static idGuardado(id: number | null): number {

@@ -17,6 +17,7 @@ import {
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
+import { DatosSemanaRutina, Semana, SemanaRutina } from './semana-rutina';
 import {
   activosEnOrden,
   insertarEnOrden,
@@ -117,6 +118,8 @@ export interface DatosReconstituirRutina {
   estadoPublicacion: EstadoPublicacion;
   // Incluye los eliminados.
   dias?: readonly DiaEntrenamiento[];
+  // Solo las semanas guardadas; las demás no tienen RIR.
+  semanas?: readonly DatosSemanaRutina[];
 }
 
 export class Rutina {
@@ -130,6 +133,7 @@ export class Rutina {
     public readonly duracionSemanas: DuracionSemanas,
     public readonly estadoPublicacion: EstadoPublicacion,
     private estructura: readonly DiaEntrenamiento[],
+    private semanasConfiguradas: readonly SemanaRutina[],
   ) {
     // Un borrador no tiene fechas y una rutina publicada siempre tiene inicio.
     if ((estadoPublicacion === 'BORRADOR') !== (fechaInicio === null)) {
@@ -148,6 +152,7 @@ export class Rutina {
       DuracionSemanas.crear(datos.duracionSemanas),
       'BORRADOR',
       [],
+      [],
     );
   }
 
@@ -163,6 +168,7 @@ export class Rutina {
       DuracionSemanas.crear(datos.duracionSemanas),
       datos.estadoPublicacion,
       [...(datos.dias ?? [])],
+      (datos.semanas ?? []).map((semana) => SemanaRutina.reconstituir(semana)),
     );
   }
 
@@ -189,6 +195,7 @@ export class Rutina {
       this.duracionSemanas,
       'PUBLICADA',
       this.estructura,
+      this.semanasConfiguradas,
     );
   }
 
@@ -272,6 +279,65 @@ export class Rutina {
     );
   }
 
+  // Semanas con RIR guardado, en orden. Es lo que se persiste.
+  get semanas(): readonly SemanaRutina[] {
+    return [...this.semanasConfiguradas].sort((a, b) => a.numero - b.numero);
+  }
+
+  // Reemplaza las series del ejercicio en esa semana; una lista vacía la deja
+  // sin series. No toca otras semanas ni otros ejercicios.
+  configurarSeries(
+    ejercicioId: number,
+    semana: unknown,
+    repeticiones: readonly unknown[],
+    hoy: string,
+  ): void {
+    this.asegurarEditable(hoy);
+
+    const semanaValida = this.semanaValida(semana);
+
+    this.reemplazarDia(
+      this.buscarDiaDeEjercicio(ejercicioId).conSeriesDeEjercicio(
+        ejercicioId,
+        semanaValida,
+        repeticiones,
+      ),
+    );
+  }
+
+  // RN-22: el RIR es de la semana, común a todos los ejercicios. null lo borra.
+  configurarRir(semana: unknown, rir: unknown, hoy: string): void {
+    this.asegurarEditable(hoy);
+
+    const { valor: numero } = this.semanaValida(semana);
+    const configurada = SemanaRutina.crear(numero, rir);
+
+    this.semanasConfiguradas = [
+      ...this.semanasConfiguradas.filter((actual) => actual.numero !== numero),
+      configurada,
+    ];
+  }
+
+  // Sin RIR configurado devuelve null, nunca un error.
+  rirDeSemana(semana: number): number | null {
+    const configurada = this.semanasConfiguradas.find(
+      ({ numero }) => numero === semana,
+    );
+
+    return configurada?.rir?.valor ?? null;
+  }
+
+  // RN-33: descarta series y RIR de las semanas posteriores a la indicada. No
+  // cambia la duración ni controla registros ni RN-08: eso lo hace quien acorta.
+  descartarSemanasPosteriores(semana: number): void {
+    this.estructura = this.estructura.map((dia) =>
+      dia.sinSemanasPosteriores(semana),
+    );
+    this.semanasConfiguradas = this.semanasConfiguradas.filter(
+      ({ numero }) => numero <= semana,
+    );
+  }
+
   // Última fecha incluida en la rutina. Es null en un borrador.
   fechaFin(): string | null {
     if (this.fechaInicio === null) {
@@ -314,6 +380,10 @@ export class Rutina {
     if (this.situacion(hoy) === 'FINALIZADA') {
       throw new RutinaFinalizada();
     }
+  }
+
+  private semanaValida(semana: unknown): Semana {
+    return Semana.crear(semana, this.duracionSemanas.valor);
   }
 
   private buscarDia(diaId: number): DiaEntrenamiento {

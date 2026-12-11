@@ -5,6 +5,8 @@ import { CommonModule } from '../common/common.module';
 import { IdentidadModule } from '../identidad/identidad.module';
 import { AgregarDiaUseCase } from './application/agregar-dia.use-case';
 import { AgregarEjercicioUseCase } from './application/agregar-ejercicio.use-case';
+import { ConfigurarRirUseCase } from './application/configurar-rir.use-case';
+import { ConfigurarSeriesUseCase } from './application/configurar-series.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
 import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
 import { ModificarEjercicioUseCase } from './application/modificar-ejercicio.use-case';
@@ -64,6 +66,8 @@ import { RutinaController } from './presentation/rutina.controller';
     ModificarEjercicioUseCase,
     QuitarEjercicioUseCase,
     ObtenerRutinaUseCase,
+    ConfigurarSeriesUseCase,
+    ConfigurarRirUseCase,
     NombresDiasService,
     { provide: EjercicioBancoPort, useClass: BancoEjercicioAdapter },
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },

@@ -76,6 +76,6 @@ import { RutinaController } from './presentation/rutina.controller';
       useClass: IdentidadAlumnoEntrenadorAdapter,
     },
   ],
-  exports: [NombresDiasService],
+  exports: [NombresDiasService, RutinaRepository],
 })
 export class PlanificacionModule {}

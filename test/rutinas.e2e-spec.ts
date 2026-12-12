@@ -77,6 +77,16 @@ describe('Rutinas (e2e)', () => {
     return pedido.send(cuerpo);
   };
 
+  const patchRutina = (rutinaId: number, cuerpo: object, token?: string) => {
+    const pedido = request(app.getHttpServer()).patch(
+      `/api/rutinas/${rutinaId}`,
+    );
+    if (token) {
+      pedido.set('Authorization', `Bearer ${token}`);
+    }
+    return pedido.send(cuerpo);
+  };
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -142,6 +152,58 @@ describe('Rutinas (e2e)', () => {
       duracionSemanas: 4,
       estadoPublicacion: 'BORRADOR',
     });
+  });
+
+  it('US-10: modifica los datos y la duración de un borrador', async () => {
+    const creada = await post(crearCuerpo(), tokenEntrenador).expect(201);
+    const rutinaId = (creada.body as { id: number }).id;
+
+    const respuesta = await patchRutina(
+      rutinaId,
+      { nombre: 'Fuerza', descripcion: null, duracion_semanas: 8 },
+      tokenEntrenador,
+    ).expect(200);
+
+    const cuerpo = respuesta.body as {
+      id: number;
+      nombre: string;
+      descripcion: string | null;
+      situacion: string;
+      duracion_semanas: number;
+      fecha_inicio: string | null;
+      fecha_fin: string | null;
+    };
+    expect(cuerpo).toMatchObject({
+      id: rutinaId,
+      nombre: 'Fuerza',
+      descripcion: null,
+      situacion: 'BORRADOR',
+      duracion_semanas: 8,
+      fecha_inicio: null,
+      fecha_fin: null,
+    });
+    const rutina = await dataSource
+      .getRepository(Rutina)
+      .findOneByOrFail({ id: rutinaId });
+    expect(rutina).toMatchObject({
+      nombre: 'Fuerza',
+      descripcion: null,
+      duracionSemanas: 8,
+    });
+  });
+
+  it('US-10: solo un entrenador puede modificar una rutina', async () => {
+    const creada = await post(crearCuerpo(), tokenEntrenador).expect(201);
+    const rutinaId = (creada.body as { id: number }).id;
+
+    await patchRutina(rutinaId, { nombre: 'No autorizado' }, tokenAlumno)
+      .expect(403)
+      .expect({ error: ERROR_SIN_PERMISO_ROL });
+
+    const rutina = await dataSource
+      .getRepository(Rutina)
+      .findOneByOrFail({ id: rutinaId });
+    expect(rutina.nombre).toBe('Hipertrofia 1');
   });
 
   it.each([

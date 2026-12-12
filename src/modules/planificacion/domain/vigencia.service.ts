@@ -1,5 +1,6 @@
 import { Rutina } from './rutina';
 import {
+  DuracionSuperponeConFuturaError,
   FechaInicioAnteriorAHoyError,
   SuperposicionConVigenteError,
   YaTieneFuturaError,
@@ -7,6 +8,31 @@ import {
 import { sumarDias } from './fecha-calendario';
 
 export class VigenciaService {
+  validarCambioDuracion(
+    rutinaModificada: Rutina,
+    rutinasDelAlumno: readonly Rutina[],
+    hoy: string,
+  ): void {
+    if (rutinaModificada.situacion(hoy) !== 'VIGENTE') {
+      return;
+    }
+
+    const rutinaFutura = rutinasDelAlumno.find(
+      (rutina) =>
+        rutina.id !== rutinaModificada.id && rutina.situacion(hoy) === 'FUTURA',
+    );
+    const fechaFin = rutinaModificada.fechaFin();
+
+    if (
+      rutinaFutura?.fechaInicio !== null &&
+      rutinaFutura?.fechaInicio !== undefined &&
+      fechaFin !== null &&
+      fechaFin >= rutinaFutura.fechaInicio
+    ) {
+      throw new DuracionSuperponeConFuturaError();
+    }
+  }
+
   proponerFechaInicio(rutinas: readonly Rutina[], hoy: string): string {
     const ultimaFechaFin = rutinas.reduce<string | null>(
       (fechaFinMasReciente, rutina) => {

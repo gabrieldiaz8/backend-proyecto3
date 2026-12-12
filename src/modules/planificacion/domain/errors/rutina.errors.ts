@@ -15,6 +15,7 @@ export const MENSAJE_RUTINA_FINALIZADA =
 export const MENSAJE_RUTINA_SIN_EJERCICIOS = 'La rutina no tiene ejercicios.';
 export const MENSAJE_FECHA_SOLO_RUTINA_FUTURA =
   'Solo se puede cambiar la fecha de inicio de una rutina futura.';
+export const MENSAJE_RUTINA_NO_ENCONTRADA = 'La rutina no existe.';
 
 export class NombreRutinaInvalido extends DomainError {
   constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
@@ -55,6 +56,13 @@ export class RutinaNoEsFutura extends DomainError {
   constructor() {
     super('VALIDACION', MENSAJE_FECHA_SOLO_RUTINA_FUTURA);
     this.name = 'RutinaNoEsFutura';
+  }
+}
+
+export class RutinaNoEncontrada extends DomainError {
+  constructor() {
+    super('NO_ENCONTRADO', MENSAJE_RUTINA_NO_ENCONTRADA);
+    this.name = 'RutinaNoEncontrada';
   }
 }
 

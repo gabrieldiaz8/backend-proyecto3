@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -16,11 +17,14 @@ import {
   CrearRutinaUseCase,
 } from '../application/crear-rutina.use-case';
 import { CrearRutinaDto } from '../application/dto/crear-rutina.dto';
+import { RutinaCompletaDto } from '../application/dto/rutina-completa.dto';
+import { ObtenerRutinaUseCase } from '../application/obtener-rutina.use-case';
 import { PublicarRutinaDto } from '../application/dto/publicar-rutina.dto';
 import {
   PublicarRutinaSalida,
   PublicarRutinaUseCase,
 } from '../application/publicar-rutina.use-case';
+import { idDeRuta } from './id-de-ruta';
 
 @Controller('rutinas')
 @Roles('ENTRENADOR')
@@ -28,6 +32,7 @@ export class RutinaController {
   constructor(
     private readonly crearRutinaUseCase: CrearRutinaUseCase,
     private readonly publicarRutinaUseCase: PublicarRutinaUseCase,
+    private readonly obtenerRutinaUseCase: ObtenerRutinaUseCase,
   ) {}
 
   @Post()
@@ -46,6 +51,23 @@ export class RutinaController {
       nombre: dto.nombre,
       descripcion: dto.descripcion,
       duracionSemanas: dto.duracion_semanas,
+    });
+  }
+
+  // Rutina completa (US-06, CU-06): ejemplo 5.6 de ddd-cu-api-v6.md.
+  @Get(':id')
+  obtener(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+  ): Promise<RutinaCompletaDto> {
+    const entrenadorId = usuario.entrenadorId;
+    if (entrenadorId === undefined) {
+      throw new DomainError('SIN_PERMISO', ERROR_SIN_PERMISO_ROL);
+    }
+
+    return this.obtenerRutinaUseCase.ejecutar({
+      entrenadorId,
+      rutinaId: idDeRuta(id),
     });
   }
 

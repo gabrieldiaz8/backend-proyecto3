@@ -3,6 +3,8 @@ import {
   DescansoInvalido,
   IndicacionesInvalidas,
 } from './errors/estructura.errors';
+import type { Semana } from './semana-rutina';
+import { DatosSeriePlanificada, SeriePlanificada } from './serie-planificada';
 
 const MAX_DESCANSO_SEGUNDOS = 3600;
 const LARGO_MAXIMO_INDICACIONES = 500;
@@ -75,6 +77,8 @@ export interface DatosReconstituirEjercicio {
   descansoSegundos: number | null;
   indicaciones: string | null;
   eliminado: boolean;
+  // De todas las semanas. Sin series, el ejercicio no tiene configuración.
+  series?: readonly DatosSeriePlanificada[];
 }
 
 // Inmutable: los cambios se piden a Rutina, que reemplaza el ejercicio.
@@ -86,6 +90,8 @@ export class EjercicioRutina {
     public readonly descansoSegundos: DescansoSegundos | null,
     public readonly indicaciones: Indicaciones | null,
     public readonly eliminado: boolean,
+    // De todas las semanas: es lo que se persiste.
+    public readonly series: readonly SeriePlanificada[],
   ) {}
 
   static crear(datos: DatosAgregarEjercicio, orden: number): EjercicioRutina {
@@ -96,6 +102,7 @@ export class EjercicioRutina {
       DescansoSegundos.crear(datos.descansoSegundos),
       Indicaciones.crear(datos.indicaciones),
       false,
+      [],
     );
   }
 
@@ -107,6 +114,52 @@ export class EjercicioRutina {
       DescansoSegundos.crear(datos.descansoSegundos),
       Indicaciones.crear(datos.indicaciones),
       datos.eliminado,
+      (datos.series ?? []).map((serie) => SeriePlanificada.reconstituir(serie)),
+    );
+  }
+
+  // Series de una semana, ordenadas por número. Sin configuración, lista vacía.
+  seriesDeSemana(semana: number): { numero: number; repeticiones: number }[] {
+    return this.series
+      .filter((serie) => serie.semana === semana)
+      .sort((a, b) => a.numero - b.numero)
+      .map(({ numero, repeticiones }) => ({
+        numero,
+        repeticiones: repeticiones.valor,
+      }));
+  }
+
+  // Reemplaza las series de la semana; el número sale de la posición (1, 2...).
+  // Una serie con el mismo número conserva su id: se actualiza, no se recrea.
+  conSeriesDeSemana(
+    semana: Semana,
+    repeticiones: readonly unknown[],
+  ): EjercicioRutina {
+    const actuales = this.series.filter(
+      (serie) => serie.semana === semana.valor,
+    );
+    const nuevas = repeticiones.map((valor, indice) => {
+      const numero = indice + 1;
+      const actual = actuales.find((serie) => serie.numero === numero);
+
+      return SeriePlanificada.crear(
+        semana.valor,
+        numero,
+        valor,
+        actual?.id ?? null,
+      );
+    });
+
+    return this.conSeries([
+      ...this.series.filter((serie) => serie.semana !== semana.valor),
+      ...nuevas,
+    ]);
+  }
+
+  // RN-33: descarta las series de las semanas posteriores a la indicada.
+  sinSemanasPosteriores(semana: number): EjercicioRutina {
+    return this.conSeries(
+      this.series.filter((serie) => serie.semana <= semana),
     );
   }
 
@@ -122,6 +175,7 @@ export class EjercicioRutina {
         ? this.indicaciones
         : Indicaciones.crear(cambios.indicaciones),
       this.eliminado,
+      this.series,
     );
   }
 
@@ -133,6 +187,7 @@ export class EjercicioRutina {
       this.descansoSegundos,
       this.indicaciones,
       this.eliminado,
+      this.series,
     );
   }
 
@@ -144,6 +199,19 @@ export class EjercicioRutina {
       this.descansoSegundos,
       this.indicaciones,
       true,
+      this.series,
+    );
+  }
+
+  private conSeries(series: readonly SeriePlanificada[]): EjercicioRutina {
+    return new EjercicioRutina(
+      this.id,
+      this.ejercicioBancoId,
+      this.orden,
+      this.descansoSegundos,
+      this.indicaciones,
+      this.eliminado,
+      series,
     );
   }
 }

@@ -1,4 +1,5 @@
 import { DomainError } from '../../../common/domain/domain.error';
+import { ERROR_EJERCICIO_NO_EXISTE_EN_BANCO } from '../../../common/domain/mensajes-error';
 
 export const MENSAJE_NOMBRE_DIA_REQUERIDO =
   'El día de entrenamiento necesita un nombre.';
@@ -62,5 +63,13 @@ export class EjercicioNoEncontrado extends DomainError {
   constructor() {
     super('NO_ENCONTRADO', MENSAJE_EJERCICIO_NO_ENCONTRADO);
     this.name = 'EjercicioNoEncontrado';
+  }
+}
+
+// RN-10: solo se planifican ejercicios del banco.
+export class EjercicioBancoNoEncontrado extends DomainError {
+  constructor() {
+    super('NO_ENCONTRADO', ERROR_EJERCICIO_NO_EXISTE_EN_BANCO);
+    this.name = 'EjercicioBancoNoEncontrado';
   }
 }

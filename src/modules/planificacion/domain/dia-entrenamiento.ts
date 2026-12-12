@@ -15,6 +15,7 @@ import {
   renumerar,
   soloEliminados,
 } from './orden';
+import type { Semana } from './semana-rutina';
 
 const LARGO_MAXIMO_NOMBRE_DIA = 100;
 
@@ -167,6 +168,32 @@ export class DiaEntrenamiento {
     );
   }
 
+  conSeriesDeEjercicio(
+    ejercicioId: number,
+    semana: Semana,
+    repeticiones: readonly unknown[],
+  ): DiaEntrenamiento {
+    const actualizado = this.buscarEjercicio(ejercicioId).conSeriesDeSemana(
+      semana,
+      repeticiones,
+    );
+
+    return this.conTodosLosEjercicios(
+      this.todosLosEjercicios.map((ejercicio) =>
+        ejercicio.id === ejercicioId ? actualizado : ejercicio,
+      ),
+    );
+  }
+
+  // Incluye los ejercicios eliminados: tampoco conservan semanas sobrantes.
+  sinSemanasPosteriores(semana: number): DiaEntrenamiento {
+    return this.conTodosLosEjercicios(
+      this.todosLosEjercicios.map((ejercicio) =>
+        ejercicio.sinSemanasPosteriores(semana),
+      ),
+    );
+  }
+
   private buscarEjercicio(ejercicioId: number): EjercicioRutina {
     const ejercicio = this.ejercicios.find(({ id }) => id === ejercicioId);
 
@@ -181,12 +208,22 @@ export class DiaEntrenamiento {
     activos: readonly EjercicioRutina[],
     quitados: readonly EjercicioRutina[] = [],
   ): DiaEntrenamiento {
+    return this.conTodosLosEjercicios([
+      ...activos,
+      ...soloEliminados(this.todosLosEjercicios),
+      ...quitados,
+    ]);
+  }
+
+  private conTodosLosEjercicios(
+    ejercicios: readonly EjercicioRutina[],
+  ): DiaEntrenamiento {
     return new DiaEntrenamiento(
       this.id,
       this.nombre,
       this.orden,
       this.eliminado,
-      [...activos, ...soloEliminados(this.todosLosEjercicios), ...quitados],
+      ejercicios,
     );
   }
 }

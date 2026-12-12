@@ -7,6 +7,7 @@ import { AgregarDiaUseCase } from './application/agregar-dia.use-case';
 import { AgregarEjercicioUseCase } from './application/agregar-ejercicio.use-case';
 import { ConfigurarRirUseCase } from './application/configurar-rir.use-case';
 import { ConfigurarSeriesUseCase } from './application/configurar-series.use-case';
+import { ConsultarMiRutinaUseCase } from './application/consultar-mi-rutina.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
 import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
 import { ModificarEjercicioUseCase } from './application/modificar-ejercicio.use-case';
@@ -31,6 +32,7 @@ import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-r
 import { NombresDiasService } from './infrastructure/services/nombres-dias.service';
 import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
 import { EstructuraRutinaController } from './presentation/estructura-rutina.controller';
+import { MiRutinaController } from './presentation/mi-rutina.controller';
 import { PropuestaFechaInicioController } from './presentation/propuesta-fecha-inicio.controller';
 import { RutinaController } from './presentation/rutina.controller';
 
@@ -52,9 +54,11 @@ import { RutinaController } from './presentation/rutina.controller';
     AlumnosRutinasController,
     PropuestaFechaInicioController,
     EstructuraRutinaController,
+    MiRutinaController,
   ],
   providers: [
     CrearRutinaUseCase,
+    ConsultarMiRutinaUseCase,
     ListarRutinasAlumnoUseCase,
     ProponerFechaInicioUseCase,
     PublicarRutinaUseCase,

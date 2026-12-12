@@ -17,6 +17,9 @@ export const MENSAJE_FECHA_SOLO_RUTINA_FUTURA =
   'Solo se puede cambiar la fecha de inicio de una rutina futura.';
 export const MENSAJE_RUTINA_NO_ENCONTRADA = 'La rutina no existe.';
 
+export const mensajeAcortamientoConRegistros = (semana: number): string =>
+  `No se puede acortar la rutina a menos de ${semana} semanas: ya hay registros cargados en la semana ${semana}.`;
+
 export class NombreRutinaInvalido extends DomainError {
   constructor(mensaje: string = MENSAJE_NOMBRE_RUTINA_REQUERIDO) {
     super('VALIDACION', mensaje);
@@ -63,6 +66,16 @@ export class RutinaNoEncontrada extends DomainError {
   constructor() {
     super('NO_ENCONTRADO', MENSAJE_RUTINA_NO_ENCONTRADA);
     this.name = 'RutinaNoEncontrada';
+  }
+}
+
+export class RutinaNoSePuedeAcortarPorRegistros extends DomainError {
+  constructor(ultimaSemanaConRegistros: number) {
+    super(
+      'VALIDACION',
+      mensajeAcortamientoConRegistros(ultimaSemanaConRegistros),
+    );
+    this.name = 'RutinaNoSePuedeAcortarPorRegistros';
   }
 }
 

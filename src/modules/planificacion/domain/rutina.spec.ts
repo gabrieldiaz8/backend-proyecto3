@@ -12,8 +12,10 @@ import {
   MENSAJE_NOMBRE_RUTINA_REQUERIDO,
   MENSAJE_RUTINA_FINALIZADA,
   MENSAJE_RUTINA_SIN_EJERCICIOS,
+  mensajeAcortamientoConRegistros,
   NombreRutinaInvalido,
   RutinaFinalizada,
+  RutinaNoSePuedeAcortarPorRegistros,
   RutinaNoEsFutura,
   RutinaNoEsBorrador,
   RutinaSinEjercicios,
@@ -112,6 +114,52 @@ describe('Rutina', () => {
           { nombre: 'Nueva' },
           '2026-06-15',
         ),
+      ).toThrow(RutinaFinalizada);
+    });
+  });
+
+  describe('cambiarDuracion', () => {
+    it('US-10: alarga la rutina y conserva sus datos y la fecha de inicio', () => {
+      const original = crearPublicada('2026-06-01');
+
+      const modificada = original.cambiarDuracion(6, null, '2026-06-10');
+
+      expect(modificada.duracionSemanas.valor).toBe(6);
+      expect(modificada.fechaInicio).toBe('2026-06-01');
+      expect(modificada.fechaFin()).toBe('2026-07-12');
+      expect(original.duracionSemanas.valor).toBe(4);
+    });
+
+    it('US-10: permite acortar hasta la última semana con registros', () => {
+      const original = crearPublicada('2026-06-01');
+
+      const modificada = original.cambiarDuracion(
+        3,
+        '2026-06-15',
+        '2026-06-20',
+      );
+
+      expect(modificada.duracionSemanas.valor).toBe(3);
+      expect(modificada.fechaFin()).toBe('2026-06-21');
+      expect(original.duracionSemanas.valor).toBe(4);
+    });
+
+    it('US-10: rechaza acortar por debajo de la última semana con registros', () => {
+      const error = capturarError(() =>
+        crearPublicada('2026-06-01').cambiarDuracion(
+          3,
+          '2026-06-22',
+          '2026-06-20',
+        ),
+      );
+
+      expect(error).toBeInstanceOf(RutinaNoSePuedeAcortarPorRegistros);
+      expect(error.message).toBe(mensajeAcortamientoConRegistros(4));
+    });
+
+    it('US-10: rechaza cambiar la duración de una rutina finalizada', () => {
+      expect(() =>
+        crearPublicada('2026-05-01').cambiarDuracion(5, null, '2026-06-15'),
       ).toThrow(RutinaFinalizada);
     });
   });

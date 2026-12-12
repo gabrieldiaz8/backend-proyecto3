@@ -12,6 +12,7 @@ import {
   MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   NombreRutinaInvalido,
+  RutinaNoSePuedeAcortarPorRegistros,
   RutinaNoEsFutura,
   RutinaNoEsBorrador,
   RutinaFinalizada,
@@ -221,7 +222,48 @@ export class Rutina {
       this.duracionSemanas,
       this.estadoPublicacion,
       this.estructura,
+      this.semanasConfiguradas,
     );
+  }
+
+  // RN-08, RN-25, RN-33 y RN-34. La fecha llega desde el puerto de Registro;
+  // Planificación calcula la semana para mantener la regla en este agregado.
+  cambiarDuracion(
+    nuevaDuracion: unknown,
+    fechaUltimoRegistro: string | null,
+    hoy: string,
+  ): Rutina {
+    this.asegurarEditable(hoy);
+
+    const duracion = DuracionSemanas.crear(nuevaDuracion);
+    if (
+      duracion.valor < this.duracionSemanas.valor &&
+      fechaUltimoRegistro !== null
+    ) {
+      const ultimaSemana = this.semanaDe(fechaUltimoRegistro);
+      if (ultimaSemana !== null && duracion.valor < ultimaSemana) {
+        throw new RutinaNoSePuedeAcortarPorRegistros(ultimaSemana);
+      }
+    }
+
+    const modificada = new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      this.fechaInicio,
+      this.fechaInicioFijada,
+      duracion,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+
+    if (duracion.valor < this.duracionSemanas.valor) {
+      modificada.descartarSemanasPosteriores(duracion.valor);
+    }
+
+    return modificada;
   }
 
   cambiarFechaInicio(fechaInicio: string, hoy: string): Rutina {
@@ -243,6 +285,7 @@ export class Rutina {
       this.duracionSemanas,
       this.estadoPublicacion,
       this.estructura,
+      this.semanasConfiguradas,
     );
   }
 

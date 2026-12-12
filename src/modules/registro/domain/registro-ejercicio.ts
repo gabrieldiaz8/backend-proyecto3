@@ -23,7 +23,7 @@ export class RegistroEjercicio {
     public readonly ejercicioRutinaId: number,
     public readonly ejercicioBancoId: number,
     public readonly plan: PlanCopiado | null,
-    public readonly observacion: string | null,
+    private observacionRegistrada: string | null,
     private seriesRealizadas: readonly SerieRealizada[],
   ) {}
 
@@ -52,6 +52,16 @@ export class RegistroEjercicio {
 
   get series(): readonly SerieRealizada[] {
     return this.seriesRealizadas;
+  }
+
+  get observacion(): string | null {
+    return this.observacionRegistrada;
+  }
+
+  corregirObservacion(observacion: string | null | undefined): void {
+    if (observacion !== undefined && observacion !== '') {
+      this.observacionRegistrada = observacion;
+    }
   }
 
   reemplazarSeries(series: readonly SerieRealizada[]): void {

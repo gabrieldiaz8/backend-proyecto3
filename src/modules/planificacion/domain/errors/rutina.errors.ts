@@ -16,6 +16,8 @@ export const MENSAJE_RUTINA_SIN_EJERCICIOS = 'La rutina no tiene ejercicios.';
 export const MENSAJE_FECHA_SOLO_RUTINA_FUTURA =
   'Solo se puede cambiar la fecha de inicio de una rutina futura.';
 export const MENSAJE_RUTINA_NO_ENCONTRADA = 'La rutina no existe.';
+export const MENSAJE_SOLO_ELIMINAR_RUTINA_BORRADOR =
+  'Solo se puede eliminar una rutina en borrador.';
 
 export const mensajeAcortamientoConRegistros = (semana: number): string =>
   `No se puede acortar la rutina a menos de ${semana} semanas: ya hay registros cargados en la semana ${semana}.`;
@@ -83,5 +85,12 @@ export class RutinaNoEsBorrador extends DomainError {
   constructor() {
     super('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
     this.name = 'RutinaNoEsBorrador';
+  }
+}
+
+export class RutinaNoSePuedeEliminar extends DomainError {
+  constructor() {
+    super('VALIDACION', MENSAJE_SOLO_ELIMINAR_RUTINA_BORRADOR);
+    this.name = 'RutinaNoSePuedeEliminar';
   }
 }

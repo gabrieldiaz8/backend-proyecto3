@@ -12,6 +12,7 @@ import { ConfigurarSeriesUseCase } from './application/configurar-series.use-cas
 import { CopiarSemanaUseCase } from './application/copiar-semana.use-case';
 import { ConsultarMiRutinaUseCase } from './application/consultar-mi-rutina.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
+import { EliminarBorradorRutinaUseCase } from './application/eliminar-borrador-rutina.use-case';
 import { ModificarRutinaUseCase } from './application/modificar-rutina.use-case';
 import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
 import { ModificarEjercicioUseCase } from './application/modificar-ejercicio.use-case';
@@ -64,6 +65,7 @@ import { RutinaController } from './presentation/rutina.controller';
   ],
   providers: [
     CrearRutinaUseCase,
+    EliminarBorradorRutinaUseCase,
     ModificarRutinaUseCase,
     ConsultarMiRutinaUseCase,
     ListarRutinasAlumnoUseCase,

@@ -17,6 +17,7 @@ import {
   RutinaNoEsBorrador,
   RutinaFinalizada,
   RutinaSinEjercicios,
+  RutinaNoSePuedeEliminar,
 } from './errors/rutina.errors';
 import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
 import { SinSemanaSiguiente } from './errors/configuracion-semanal.errors';
@@ -206,6 +207,12 @@ export class Rutina {
     );
   }
 
+  asegurarEliminable(): void {
+    if (this.estadoPublicacion !== 'BORRADOR') {
+      throw new RutinaNoSePuedeEliminar();
+    }
+  }
+
   modificarDatos(cambios: CambiosDatosRutina, hoy: string): Rutina {
     this.asegurarEditable(hoy);
 
@@ -283,6 +290,34 @@ export class Rutina {
       this.descripcion,
       fechaInicio,
       true,
+      this.duracionSemanas,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+  }
+
+  // Reajusta una fecha propuesta por el sistema; no la marca como fijada.
+  recalcularFechaInicio(fechaInicio: string, hoy: string): Rutina {
+    if (this.situacion(hoy) !== 'FUTURA') {
+      throw new RutinaNoEsFutura();
+    }
+    if (this.fechaInicioFijada) {
+      throw new Error(
+        'No se puede recalcular una fecha fijada por el entrenador.',
+      );
+    }
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      false,
       this.duracionSemanas,
       this.estadoPublicacion,
       this.estructura,

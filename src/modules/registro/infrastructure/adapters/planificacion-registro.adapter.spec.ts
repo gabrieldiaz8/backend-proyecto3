@@ -85,6 +85,8 @@ describe(PlanificacionRegistroAdapter.name, () => {
     buscarPorAlumno: jest.fn(),
     buscarPorId: jest.fn(),
     guardar: jest.fn(),
+    guardarVarias: jest.fn(),
+    eliminarBorrador: jest.fn(),
   };
   const ejerciciosBanco: jest.Mocked<EjercicioBancoRepository> = {
     obtenerPorIds: jest.fn(),

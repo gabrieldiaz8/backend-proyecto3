@@ -44,11 +44,15 @@ const crearCaso = (
   const guardar = jest.fn<Promise<RutinaGuardada>, [Rutina]>((modificada) =>
     Promise.resolve(modificada as RutinaGuardada),
   );
+  const guardarVarias = jest.fn((rutinas: readonly Rutina[]) =>
+    Promise.resolve(rutinas.map((modificada) => modificada as RutinaGuardada)),
+  );
   const rutinaRepository = {
     buscarPorId,
     buscarPorAlumno: jest.fn(),
     buscarPublicadasPorAlumno,
     guardar,
+    guardarVarias,
   } as unknown as RutinaRepository;
   const verificarPertenencia = jest
     .fn<Promise<boolean>, [number, number]>()
@@ -74,6 +78,7 @@ const crearCaso = (
     caso,
     buscarPorId,
     guardar,
+    guardarVarias,
     verificarPertenencia,
     consultarFechaUltimoRegistro,
   };
@@ -129,10 +134,39 @@ describe('ModificarRutinaUseCase', () => {
     expect(guardar).not.toHaveBeenCalled();
   });
 
-  it('rechaza una modificación de duración que se superpone con la futura', async () => {
+  it('US-11: reajusta y guarda juntas la vigente y la futura automática', async () => {
+    const vigente = crearPublicada(12, '2026-12-01');
+    const futura = crearPublicada(13, '2026-12-29');
+    const { caso, guardar, guardarVarias } = crearCaso(vigente, [
+      vigente,
+      futura,
+    ]);
+
+    const salida = await caso.ejecutar({
+      entrenadorId: ENTRENADOR_ID,
+      rutinaId: vigente.id,
+      duracionSemanas: 5,
+    });
+
+    expect(guardar).not.toHaveBeenCalled();
+    expect(guardarVarias).toHaveBeenCalledTimes(1);
+    expect(guardarVarias.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(guardarVarias.mock.calls[0]?.[0][0].duracionSemanas.valor).toBe(5);
+    expect(guardarVarias.mock.calls[0]?.[0][1].fechaInicio).toBe('2027-01-05');
+    expect(salida).toEqual({
+      id: futura.id,
+      fechaInicio: '2027-01-05',
+      fechaFin: '2027-02-01',
+    });
+  });
+
+  it('US-11: rechaza el cambio si la rutina futura tiene fecha fijada y se superpone', async () => {
     const vigente = crearPublicada(12, '2026-11-30');
-    const futura = crearPublicada(13, '2026-12-28');
-    const { caso, guardar } = crearCaso(vigente, [vigente, futura]);
+    const futura = crearPublicada(13, '2026-12-28', 4, true);
+    const { caso, guardar, guardarVarias } = crearCaso(vigente, [
+      vigente,
+      futura,
+    ]);
 
     await expect(
       caso.ejecutar({
@@ -142,6 +176,7 @@ describe('ModificarRutinaUseCase', () => {
       }),
     ).rejects.toBeInstanceOf(DuracionSuperponeConFuturaError);
     expect(guardar).not.toHaveBeenCalled();
+    expect(guardarVarias).not.toHaveBeenCalled();
   });
 
   it('devuelve 404 de dominio cuando la rutina no existe', async () => {

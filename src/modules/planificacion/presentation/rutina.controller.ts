@@ -18,6 +18,7 @@ import {
   CrearRutinaUseCase,
 } from '../application/crear-rutina.use-case';
 import { CrearRutinaDto } from '../application/dto/crear-rutina.dto';
+import { ModificarRutinaResponseDto } from '../application/dto/modificar-rutina-response.dto';
 import { RutinaCompletaDto } from '../application/dto/rutina-completa.dto';
 import { ObtenerRutinaUseCase } from '../application/obtener-rutina.use-case';
 import { ModificarRutinaDto } from '../application/dto/modificar-rutina.dto';
@@ -80,14 +81,14 @@ export class RutinaController {
     @UsuarioAutenticado() usuario: UsuarioAutenticado,
     @Param('id') id: string,
     @Body() dto: ModificarRutinaDto,
-  ): Promise<RutinaCompletaDto> {
+  ): Promise<ModificarRutinaResponseDto> {
     const entrenadorId = usuario.entrenadorId;
     if (entrenadorId === undefined) {
       throw new DomainError('SIN_PERMISO', ERROR_SIN_PERMISO_ROL);
     }
 
     const rutinaId = idDeRuta(id);
-    await this.modificarRutinaUseCase.ejecutar({
+    const rutinaFutura = await this.modificarRutinaUseCase.ejecutar({
       entrenadorId,
       rutinaId,
       nombre: dto.nombre,
@@ -96,7 +97,23 @@ export class RutinaController {
       fechaInicio: dto.fecha_inicio,
     });
 
-    return this.obtenerRutinaUseCase.ejecutar({ entrenadorId, rutinaId });
+    const rutina = await this.obtenerRutinaUseCase.ejecutar({
+      entrenadorId,
+      rutinaId,
+    });
+
+    if (rutinaFutura === null) {
+      return rutina;
+    }
+
+    return {
+      ...rutina,
+      rutina_futura: {
+        id: rutinaFutura.id,
+        fecha_inicio: rutinaFutura.fechaInicio,
+        fecha_fin: rutinaFutura.fechaFin,
+      },
+    };
   }
 
   @Post(':id/publicar')

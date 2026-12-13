@@ -194,6 +194,30 @@ describe('Rutina', () => {
     });
   });
 
+  describe('recalcularFechaInicio', () => {
+    it('US-11: actualiza la fecha automática sin marcarla como fijada', () => {
+      const futura = crearPublicada('2026-06-20');
+
+      const reajustada = futura.recalcularFechaInicio(
+        '2026-06-29',
+        '2026-06-15',
+      );
+
+      expect(reajustada.fechaInicio).toBe('2026-06-29');
+      expect(reajustada.fechaInicioFijada).toBe(false);
+      expect(futura.fechaInicio).toBe('2026-06-20');
+    });
+
+    it('US-11: no recalcula una rutina que ya no es futura', () => {
+      expect(() =>
+        crearPublicada('2026-06-01').recalcularFechaInicio(
+          '2026-06-29',
+          '2026-06-15',
+        ),
+      ).toThrow(RutinaNoEsFutura);
+    });
+  });
+
   describe('publicar', () => {
     it.each([true, false])(
       'US-09: publica el borrador y conserva si la fecha fue fijada (%s)',

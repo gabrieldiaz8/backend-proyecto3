@@ -15,6 +15,8 @@ import { configurarApp } from '../src/modules/common/http/configurar-app';
 import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
 import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
 import { TokenService } from '../src/modules/identidad/infrastructure/security/token.service';
+import { Reloj } from '../src/modules/common/domain/reloj';
+import { sumarDias } from '../src/modules/planificacion/domain/fecha-calendario';
 import { RutinaRepository } from '../src/modules/planificacion/domain/rutina.repository';
 import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
 
@@ -204,6 +206,52 @@ describe('Rutinas (e2e)', () => {
       .getRepository(Rutina)
       .findOneByOrFail({ id: rutinaId });
     expect(rutina.nombre).toBe('Hipertrofia 1');
+  });
+
+  it('US-11: reajusta la futura automática y devuelve sus nuevas fechas', async () => {
+    const hoy = app.get(Reloj).hoy();
+    const repositorio = dataSource.getRepository(Rutina);
+    const vigente = await repositorio.save({
+      alumnoId: idAlumnoPropio,
+      nombre: 'Vigente',
+      descripcion: null,
+      fechaInicio: hoy,
+      fechaInicioFijada: false,
+      duracionSemanas: 4,
+      estadoPublicacion: 'PUBLICADA',
+    });
+    const futura = await repositorio.save({
+      alumnoId: idAlumnoPropio,
+      nombre: 'Futura',
+      descripcion: null,
+      fechaInicio: sumarDias(hoy, 28),
+      fechaInicioFijada: false,
+      duracionSemanas: 4,
+      estadoPublicacion: 'PUBLICADA',
+    });
+    const fechaInicioNueva = sumarDias(hoy, 35);
+
+    const respuesta = await patchRutina(
+      vigente.id,
+      { duracion_semanas: 5 },
+      tokenEntrenador,
+    ).expect(200);
+
+    const cuerpo = respuesta.body as {
+      rutina_futura: {
+        id: number;
+        fecha_inicio: string;
+        fecha_fin: string;
+      };
+    };
+    expect(cuerpo.rutina_futura).toEqual({
+      id: futura.id,
+      fecha_inicio: fechaInicioNueva,
+      fecha_fin: sumarDias(fechaInicioNueva, 27),
+    });
+    const futuraGuardada = await repositorio.findOneByOrFail({ id: futura.id });
+    expect(futuraGuardada.fechaInicio).toBe(fechaInicioNueva);
+    expect(futuraGuardada.fechaInicioFijada).toBe(false);
   });
 
   it.each([

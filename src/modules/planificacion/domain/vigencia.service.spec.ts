@@ -1,6 +1,7 @@
 import { DiaEntrenamiento } from './dia-entrenamiento';
 import { EjercicioRutina } from './ejercicio-rutina';
 import {
+  DuracionSuperponeConFuturaError,
   FechaInicioAnteriorAHoyError,
   SuperposicionConVigenteError,
   YaTieneFuturaError,
@@ -16,6 +17,7 @@ const crearPublicada = (
   fechaInicio: string,
   duracionSemanas = DURACION_SEMANAS,
   id = 12,
+  fechaInicioFijada = false,
 ): Rutina =>
   Rutina.reconstituir({
     id,
@@ -23,7 +25,7 @@ const crearPublicada = (
     nombre: 'Rutina publicada',
     descripcion: null,
     fechaInicio,
-    fechaInicioFijada: false,
+    fechaInicioFijada,
     duracionSemanas,
     estadoPublicacion: 'PUBLICADA',
   });
@@ -173,6 +175,71 @@ describe('VigenciaService', () => {
           HOY,
         ),
       ).toThrow(SuperposicionConVigenteError);
+    });
+  });
+
+  describe('recalcularRutinaFutura', () => {
+    it('US-11: mueve la futura automática al día posterior al nuevo fin', () => {
+      const vigenteOriginal = crearPublicada('2026-06-01');
+      const vigenteModificada = vigenteOriginal.cambiarDuracion(5, null, HOY);
+      const futura = crearPublicada('2026-06-29', 4, 13);
+
+      const reajustada = servicio.recalcularRutinaFutura(
+        vigenteModificada,
+        [vigenteOriginal, futura],
+        HOY,
+      );
+
+      expect(reajustada?.fechaInicio).toBe('2026-07-06');
+      expect(reajustada?.fechaFin()).toBe('2026-08-02');
+      expect(reajustada?.fechaInicioFijada).toBe(false);
+      expect(futura.fechaInicio).toBe('2026-06-29');
+    });
+
+    it('US-11: mantiene la fecha fijada si no hay superposición', () => {
+      const vigenteOriginal = crearPublicada('2026-06-01');
+      const vigenteModificada = vigenteOriginal.cambiarDuracion(5, null, HOY);
+      const futuraFijada = crearPublicada('2026-07-06', 4, 13, true);
+
+      expect(
+        servicio.recalcularRutinaFutura(
+          vigenteModificada,
+          [vigenteOriginal, futuraFijada],
+          HOY,
+        ),
+      ).toBeNull();
+      expect(futuraFijada.fechaInicio).toBe('2026-07-06');
+      expect(futuraFijada.fechaInicioFijada).toBe(true);
+    });
+
+    it('US-11: rechaza si la fecha fijada se superpone con la vigente', () => {
+      const vigenteOriginal = crearPublicada('2026-06-01');
+      const vigenteModificada = vigenteOriginal.cambiarDuracion(5, null, HOY);
+      const futuraFijada = crearPublicada('2026-06-29', 4, 13, true);
+
+      expect(() =>
+        servicio.recalcularRutinaFutura(
+          vigenteModificada,
+          [vigenteOriginal, futuraFijada],
+          HOY,
+        ),
+      ).toThrow(DuracionSuperponeConFuturaError);
+    });
+
+    it('US-11: mueve la futura a hoy si el nuevo fin ya pasó', () => {
+      const vigenteOriginal = crearPublicada('2026-06-01');
+      const vigenteFinalizada = vigenteOriginal.cambiarDuracion(1, null, HOY);
+      const futura = crearPublicada('2026-06-29', 4, 13);
+
+      const reajustada = servicio.recalcularRutinaFutura(
+        vigenteFinalizada,
+        [vigenteOriginal, futura],
+        HOY,
+      );
+
+      expect(vigenteFinalizada.situacion(HOY)).toBe('FINALIZADA');
+      expect(reajustada?.fechaInicio).toBe(HOY);
+      expect(reajustada?.situacion(HOY)).toBe('VIGENTE');
     });
   });
 });

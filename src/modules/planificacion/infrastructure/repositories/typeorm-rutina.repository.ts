@@ -34,6 +34,15 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
     return RutinaMapper.aDominio(entidad);
   }
 
+  async guardarVarias(rutinas: readonly Rutina[]): Promise<RutinaGuardada[]> {
+    const entidades = rutinas.map((rutina) => RutinaMapper.aEntidad(rutina));
+    const guardadas = await this.repositorio.manager.transaction((manager) =>
+      manager.getRepository(RutinaEntity).save(entidades),
+    );
+
+    return guardadas.map((entidad) => RutinaMapper.aDominio(entidad));
+  }
+
   async buscarPorId(id: number): Promise<RutinaGuardada | null> {
     // Un id fuera de rango no puede existir y haría fallar la consulta.
     if (!Number.isInteger(id) || id < 1 || id > MAX_ID) {

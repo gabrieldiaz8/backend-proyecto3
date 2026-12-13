@@ -17,6 +17,12 @@ export interface ModificarRutinaEntrada {
   fechaInicio?: string;
 }
 
+export interface RutinaFuturaReajustada {
+  id: number;
+  fechaInicio: string;
+  fechaFin: string;
+}
+
 @Injectable()
 export class ModificarRutinaUseCase {
   constructor(
@@ -27,7 +33,9 @@ export class ModificarRutinaUseCase {
     private readonly reloj: Reloj,
   ) {}
 
-  async ejecutar(entrada: ModificarRutinaEntrada): Promise<void> {
+  async ejecutar(
+    entrada: ModificarRutinaEntrada,
+  ): Promise<RutinaFuturaReajustada | null> {
     if (!Number.isInteger(entrada.rutinaId)) {
       throw new DomainError('NO_ENCONTRADO', 'La rutina no existe.');
     }
@@ -66,6 +74,7 @@ export class ModificarRutinaUseCase {
       );
     }
 
+    let futuraRecalculada: Rutina | null = null;
     if (entrada.duracionSemanas !== undefined) {
       const acorta =
         typeof entrada.duracionSemanas === 'number' &&
@@ -79,7 +88,7 @@ export class ModificarRutinaUseCase {
         ultimaFecha,
         hoy,
       );
-      this.vigenciaService.validarCambioDuracion(
+      futuraRecalculada = this.vigenciaService.recalcularRutinaFutura(
         modificada,
         rutinasPublicadas,
         hoy,
@@ -95,6 +104,32 @@ export class ModificarRutinaUseCase {
       );
     }
 
+    if (futuraRecalculada !== null) {
+      const guardadas = await this.rutinaRepository.guardarVarias([
+        modificada,
+        futuraRecalculada,
+      ]);
+      const futuraGuardada = guardadas[1];
+      const fechaFin = futuraGuardada?.fechaFin();
+
+      if (
+        futuraGuardada?.id === null ||
+        futuraGuardada?.id === undefined ||
+        futuraGuardada.fechaInicio === null ||
+        fechaFin === null ||
+        fechaFin === undefined
+      ) {
+        throw new Error('No se pudo recuperar la rutina futura reajustada.');
+      }
+
+      return {
+        id: futuraGuardada.id,
+        fechaInicio: futuraGuardada.fechaInicio,
+        fechaFin,
+      };
+    }
+
     await this.rutinaRepository.guardar(modificada);
+    return null;
   }
 }

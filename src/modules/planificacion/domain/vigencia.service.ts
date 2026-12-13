@@ -13,7 +13,10 @@ export class VigenciaService {
     rutinasDelAlumno: readonly Rutina[],
     hoy: string,
   ): Rutina | null {
-    if (rutinaVigenteModificada.situacion(hoy) !== 'VIGENTE') {
+    const vigenteOriginal = rutinasDelAlumno.find(
+      (rutina) => rutina.id === rutinaVigenteModificada.id,
+    );
+    if (!vigenteOriginal || vigenteOriginal.situacion(hoy) !== 'VIGENTE') {
       return null;
     }
 
@@ -47,31 +50,6 @@ export class VigenciaService {
     }
 
     return futura.recalcularFechaInicio(nuevaFechaInicio, hoy);
-  }
-
-  validarCambioDuracion(
-    rutinaModificada: Rutina,
-    rutinasDelAlumno: readonly Rutina[],
-    hoy: string,
-  ): void {
-    if (rutinaModificada.situacion(hoy) !== 'VIGENTE') {
-      return;
-    }
-
-    const rutinaFutura = rutinasDelAlumno.find(
-      (rutina) =>
-        rutina.id !== rutinaModificada.id && rutina.situacion(hoy) === 'FUTURA',
-    );
-    const fechaFin = rutinaModificada.fechaFin();
-
-    if (
-      rutinaFutura?.fechaInicio !== null &&
-      rutinaFutura?.fechaInicio !== undefined &&
-      fechaFin !== null &&
-      fechaFin >= rutinaFutura.fechaInicio
-    ) {
-      throw new DuracionSuperponeConFuturaError();
-    }
   }
 
   proponerFechaInicio(rutinas: readonly Rutina[], hoy: string): string {

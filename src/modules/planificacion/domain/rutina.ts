@@ -12,10 +12,13 @@ import {
   MENSAJE_DURACION_RUTINA_DEMASIADO_LARGA,
   MENSAJE_NOMBRE_RUTINA_DEMASIADO_LARGO,
   NombreRutinaInvalido,
+  RutinaNoSePuedeAcortarPorRegistros,
+  RutinaNoEsFutura,
   RutinaNoEsBorrador,
   RutinaFinalizada,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
+import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
 import { SinSemanaSiguiente } from './errors/configuracion-semanal.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
 import { DatosSemanaRutina, Semana, SemanaRutina } from './semana-rutina';
@@ -123,6 +126,11 @@ export interface DatosReconstituirRutina {
   semanas?: readonly DatosSemanaRutina[];
 }
 
+export interface CambiosDatosRutina {
+  nombre?: unknown;
+  descripcion?: unknown;
+}
+
 export class Rutina {
   private constructor(
     public readonly id: number | null,
@@ -193,6 +201,90 @@ export class Rutina {
       fechaInicioFijada,
       this.duracionSemanas,
       'PUBLICADA',
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+  }
+
+  modificarDatos(cambios: CambiosDatosRutina, hoy: string): Rutina {
+    this.asegurarEditable(hoy);
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      cambios.nombre === undefined
+        ? this.nombre
+        : NombreRutina.crear(cambios.nombre),
+      cambios.descripcion === undefined
+        ? this.descripcion
+        : DescripcionRutina.crear(cambios.descripcion),
+      this.fechaInicio,
+      this.fechaInicioFijada,
+      this.duracionSemanas,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+  }
+
+  // RN-08, RN-25, RN-33 y RN-34. La fecha llega desde el puerto de Registro;
+  // Planificación calcula la semana para mantener la regla en este agregado.
+  cambiarDuracion(
+    nuevaDuracion: unknown,
+    fechaUltimoRegistro: string | null,
+    hoy: string,
+  ): Rutina {
+    this.asegurarEditable(hoy);
+
+    const duracion = DuracionSemanas.crear(nuevaDuracion);
+    if (
+      duracion.valor < this.duracionSemanas.valor &&
+      fechaUltimoRegistro !== null
+    ) {
+      const ultimaSemana = this.semanaDe(fechaUltimoRegistro);
+      if (ultimaSemana !== null && duracion.valor < ultimaSemana) {
+        throw new RutinaNoSePuedeAcortarPorRegistros(ultimaSemana);
+      }
+    }
+
+    const modificada = new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      this.fechaInicio,
+      this.fechaInicioFijada,
+      duracion,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+
+    if (duracion.valor < this.duracionSemanas.valor) {
+      modificada.descartarSemanasPosteriores(duracion.valor);
+    }
+
+    return modificada;
+  }
+
+  cambiarFechaInicio(fechaInicio: string, hoy: string): Rutina {
+    if (this.situacion(hoy) !== 'FUTURA') {
+      throw new RutinaNoEsFutura();
+    }
+
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      true,
+      this.duracionSemanas,
+      this.estadoPublicacion,
       this.estructura,
       this.semanasConfiguradas,
     );

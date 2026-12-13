@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BancoModule } from '../banco/banco.module';
 import { CommonModule } from '../common/common.module';
@@ -21,7 +21,7 @@ import { RegistroController } from './presentation/registro.controller';
   imports: [
     BancoModule,
     CommonModule,
-    PlanificacionModule,
+    forwardRef(() => PlanificacionModule),
     TypeOrmModule.forFeature([
       RegistroEntrenamientoEntity,
       RegistroEjercicioEntity,

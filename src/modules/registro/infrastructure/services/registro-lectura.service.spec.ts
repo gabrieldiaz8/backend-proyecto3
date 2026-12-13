@@ -173,3 +173,50 @@ describe(RegistroLecturaService.name, () => {
     expect(consulta.distinct).not.toHaveBeenCalled();
   });
 });
+
+describe(`${RegistroLecturaService.name}.fechaUltimoRegistro`, () => {
+  it('busca la última fecha de la rutina sin excluir días eliminados', async () => {
+    const consulta = {
+      innerJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn(),
+      getRawOne: jest.fn().mockResolvedValue({ fecha: '2026-12-07' }),
+    };
+    const registros = {
+      createQueryBuilder: jest.fn().mockReturnValue(consulta),
+    } as unknown as Repository<RegistroEntrenamientoEntity>;
+
+    const fecha = await new RegistroLecturaService(
+      registros,
+    ).fechaUltimoRegistro(9);
+
+    expect(fecha).toBe('2026-12-07');
+    expect(consulta.innerJoin).toHaveBeenCalledWith(
+      'dia_entrenamiento',
+      'dia',
+      '"dia"."id" = "registro"."dia_id"',
+    );
+    expect(consulta.where).toHaveBeenCalledWith(
+      '"dia"."rutina_id" = :rutinaId',
+      { rutinaId: 9 },
+    );
+    expect(consulta.andWhere).not.toHaveBeenCalled();
+  });
+
+  it('devuelve null cuando no hay registros', async () => {
+    const consulta = {
+      innerJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getRawOne: jest.fn().mockResolvedValue({ fecha: null }),
+    };
+    const registros = {
+      createQueryBuilder: jest.fn().mockReturnValue(consulta),
+    } as unknown as Repository<RegistroEntrenamientoEntity>;
+
+    await expect(
+      new RegistroLecturaService(registros).fechaUltimoRegistro(9),
+    ).resolves.toBeNull();
+  });
+});

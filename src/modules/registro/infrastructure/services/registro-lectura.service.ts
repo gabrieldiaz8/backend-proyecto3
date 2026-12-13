@@ -24,6 +24,18 @@ export class RegistroLecturaService {
     return registros.map(({ id, fecha, diaId }) => ({ id, fecha, diaId }));
   }
 
+  // Incluye registros de días eliminados lógicamente: el historial se conserva.
+  async fechaUltimoRegistro(rutinaId: number): Promise<string | null> {
+    const fila = await this.registros
+      .createQueryBuilder('registro')
+      .innerJoin('dia_entrenamiento', 'dia', '"dia"."id" = "registro"."dia_id"')
+      .select('to_char(MAX("registro"."fecha"), \'YYYY-MM-DD\')', 'fecha')
+      .where('"dia"."rutina_id" = :rutinaId', { rutinaId })
+      .getRawOne<{ fecha: string | null }>();
+
+    return fila?.fecha ?? null;
+  }
+
   async obtenerDetalle(registroId: number): Promise<RegistroDetalleDto | null> {
     const registro = await this.registros
       .createQueryBuilder('registro')

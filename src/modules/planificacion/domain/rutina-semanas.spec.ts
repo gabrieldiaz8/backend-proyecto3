@@ -509,6 +509,24 @@ describe('Rutina: configuración semanal', () => {
 
       expect(ejercicio(rutina, 13).series).toEqual([]);
     });
+
+    it('US-10: valida la última semana registrada antes de descartar configuración', () => {
+      const rutina = crearRutina('2026-11-23', [
+        { id: 51, numero: 1, rir: 3 },
+        { id: 54, numero: 4, rir: 1 },
+      ]);
+      rutina.configurarSeries(11, 4, [10], HOY);
+
+      const modificada = rutina.cambiarDuracion(3, '2026-12-07', HOY);
+
+      expect(modificada.duracionSemanas.valor).toBe(3);
+      expect(ejercicio(modificada, 11).seriesDeSemana(4)).toEqual([]);
+      expect(modificada.rirDeSemana(4)).toBeNull();
+      expect(ejercicio(rutina, 11).seriesDeSemana(4)).toEqual([
+        { numero: 1, repeticiones: 10 },
+      ]);
+      expect(rutina.rirDeSemana(4)).toBe(1);
+    });
   });
 
   it('US-07: publicar conserva la configuración semanal', () => {

@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Param,
   ParseIntPipe,
   Post,
@@ -19,6 +20,8 @@ import {
 import { CrearRutinaDto } from '../application/dto/crear-rutina.dto';
 import { RutinaCompletaDto } from '../application/dto/rutina-completa.dto';
 import { ObtenerRutinaUseCase } from '../application/obtener-rutina.use-case';
+import { ModificarRutinaDto } from '../application/dto/modificar-rutina.dto';
+import { ModificarRutinaUseCase } from '../application/modificar-rutina.use-case';
 import { PublicarRutinaDto } from '../application/dto/publicar-rutina.dto';
 import {
   PublicarRutinaSalida,
@@ -31,6 +34,7 @@ import { idDeRuta } from './id-de-ruta';
 export class RutinaController {
   constructor(
     private readonly crearRutinaUseCase: CrearRutinaUseCase,
+    private readonly modificarRutinaUseCase: ModificarRutinaUseCase,
     private readonly publicarRutinaUseCase: PublicarRutinaUseCase,
     private readonly obtenerRutinaUseCase: ObtenerRutinaUseCase,
   ) {}
@@ -69,6 +73,30 @@ export class RutinaController {
       entrenadorId,
       rutinaId: idDeRuta(id),
     });
+  }
+
+  @Patch(':id')
+  async modificar(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+    @Body() dto: ModificarRutinaDto,
+  ): Promise<RutinaCompletaDto> {
+    const entrenadorId = usuario.entrenadorId;
+    if (entrenadorId === undefined) {
+      throw new DomainError('SIN_PERMISO', ERROR_SIN_PERMISO_ROL);
+    }
+
+    const rutinaId = idDeRuta(id);
+    await this.modificarRutinaUseCase.ejecutar({
+      entrenadorId,
+      rutinaId,
+      nombre: dto.nombre,
+      descripcion: dto.descripcion,
+      duracionSemanas: dto.duracion_semanas,
+      fechaInicio: dto.fecha_inicio,
+    });
+
+    return this.obtenerRutinaUseCase.ejecutar({ entrenadorId, rutinaId });
   }
 
   @Post(':id/publicar')

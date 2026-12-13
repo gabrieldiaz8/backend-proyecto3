@@ -36,10 +36,9 @@ import { SemanaRutina } from './infrastructure/entities/semana-rutina.entity';
 import { SeriePlanificada } from './infrastructure/entities/serie-planificada.entity';
 import { TypeOrmRutinaRepository } from './infrastructure/repositories/typeorm-rutina.repository';
 import { NombresDiasService } from './infrastructure/services/nombres-dias.service';
-import { AlumnosRutinasController } from './presentation/alumnos-rutinas.controller';
+import { AlumnoRutinasController } from './presentation/alumno-rutinas.controller';
 import { EstructuraRutinaController } from './presentation/estructura-rutina.controller';
 import { MiRutinaController } from './presentation/mi-rutina.controller';
-import { PropuestaFechaInicioController } from './presentation/propuesta-fecha-inicio.controller';
 import { RutinaController } from './presentation/rutina.controller';
 
 @Module({
@@ -58,8 +57,7 @@ import { RutinaController } from './presentation/rutina.controller';
   ],
   controllers: [
     RutinaController,
-    AlumnosRutinasController,
-    PropuestaFechaInicioController,
+    AlumnoRutinasController,
     EstructuraRutinaController,
     MiRutinaController,
   ],

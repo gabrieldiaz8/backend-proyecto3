@@ -7,7 +7,6 @@ import {
   HttpStatus,
   Patch,
   Param,
-  ParseIntPipe,
   Post,
 } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
@@ -123,7 +122,7 @@ export class RutinaController {
   @HttpCode(HttpStatus.OK)
   publicar(
     @UsuarioAutenticado() usuario: UsuarioAutenticado,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id') id: string,
     @Body() dto: PublicarRutinaDto = new PublicarRutinaDto(),
   ): Promise<PublicarRutinaSalida> {
     const entrenadorId = usuario.entrenadorId;
@@ -133,7 +132,7 @@ export class RutinaController {
 
     return this.publicarRutinaUseCase.ejecutar({
       entrenadorId,
-      rutinaId: id,
+      rutinaId: idDeRuta(id),
       fechaInicio: dto.fecha_inicio,
     });
   }

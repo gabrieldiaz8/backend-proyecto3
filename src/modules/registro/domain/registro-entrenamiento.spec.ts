@@ -69,6 +69,49 @@ describe('RegistroEntrenamiento', () => {
     ).toThrow(FechaRegistroInvalida);
   });
 
+  it('establece al crear, corrige y borra la observación general', () => {
+    const registro = RegistroEntrenamiento.crear(
+      { ...datos, ejercicios: [], observacionGeneral: 'Observación inicial' },
+      fecha,
+    );
+    expect(registro.observacionGeneral).toBe('Observación inicial');
+
+    registro.aplicarCarga(new Map(), activos, {
+      observacionGeneral: 'Observación corregida',
+    });
+    expect(registro.observacionGeneral).toBe('Observación corregida');
+
+    registro.aplicarCarga(new Map(), activos, { observacionGeneral: null });
+    expect(registro.observacionGeneral).toBeNull();
+  });
+
+  it('omite la cadena vacía al crear y al aplicar una carga', () => {
+    const registro = RegistroEntrenamiento.crear(
+      { ...datos, ejercicios: [], observacionGeneral: '' },
+      fecha,
+    );
+    expect(registro.observacionGeneral).toBeNull();
+
+    const existente = reconstituir();
+    existente.aplicarCarga(
+      new Map([
+        [31, []],
+        [33, []],
+      ]),
+      activos,
+      {
+        observacionGeneral: '',
+        observacionesPorEjercicio: new Map([
+          [31, ''],
+          [33, ''],
+        ]),
+      },
+    );
+    expect(existente.observacionGeneral).toBe('Entrenamiento registrado');
+    expect(existente.ejercicios[0].observacion).toBe('Molestia previa');
+    expect(existente.ejercicios[3].observacion).toBeNull();
+  });
+
   it('reconstituye identidad, fecha, observaciones y ejercicios históricos', () => {
     const registro = reconstituir();
     expect(registro).toMatchObject({
@@ -142,6 +185,51 @@ describe('RegistroEntrenamiento', () => {
     expect(registro.ejercicios[0].observacion).toBe('Molestia previa');
   });
 
+  it('aplica observaciones solo sobre ejercicios activos enviados y conserva los planes e identidades', () => {
+    const registro = reconstituir();
+    const planOriginal = registro.ejercicios[0].plan;
+    const omitidos = registro.aplicarCarga(
+      new Map([
+        [31, [{ numero: 3, peso: 42 }]],
+        [33, []],
+        [34, []],
+      ]),
+      activos,
+      {
+        observacionesPorEjercicio: new Map([
+          [31, 'Sin molestias'],
+          [32, null],
+          [33, 'Ejercicio nuevo'],
+          [34, null],
+        ]),
+      },
+    );
+
+    expect(omitidos).toEqual([34]);
+    expect(registro.id).toBe(77);
+    expect(registro.ejercicios[0]).toEqual({
+      ...historial[0],
+      observacion: 'Sin molestias',
+      series: [SerieRealizada.crear({ numero: 3, peso: 42 })],
+    });
+    expect(registro.ejercicios[0].plan).toBe(planOriginal);
+    expect(registro.ejercicios[1]).toEqual(historial[1]);
+    expect(registro.ejercicios[2]).toEqual(historial[2]);
+    expect(registro.ejercicios[3]).toEqual({
+      ejercicioRutinaId: 33,
+      ejercicioBancoId: 10,
+      plan: null,
+      observacion: 'Ejercicio nuevo',
+      series: [],
+    });
+
+    registro.aplicarCarga(new Map([[31, []]]), activos, {
+      observacionesPorEjercicio: new Map([[31, null]]),
+    });
+    expect(registro.ejercicios[0].observacion).toBeNull();
+    expect(registro.ejercicios[0].plan).toBe(planOriginal);
+  });
+
   it('omite las series vacías y conserva el peso cero', () => {
     const registro = reconstituir();
     registro.aplicarCarga(
@@ -180,9 +268,17 @@ describe('RegistroEntrenamiento', () => {
             [32, series],
           ]),
           activos,
+          {
+            observacionGeneral: null,
+            observacionesPorEjercicio: new Map([
+              [31, null],
+              [33, 'Ejercicio nuevo'],
+            ]),
+          },
         ),
       ).toThrow(error);
       expect(registro.ejercicios).toEqual(historial);
+      expect(registro.observacionGeneral).toBe('Entrenamiento registrado');
     },
   );
 });

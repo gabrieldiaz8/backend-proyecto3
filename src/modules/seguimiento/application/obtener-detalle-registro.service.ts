@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
+import { esIdPersistente } from '../../common/domain/id-persistente';
 import {
   ERROR_REGISTRO_NO_EXISTE,
   ERROR_SIN_ACCESO_AL_ALUMNO,
@@ -31,7 +32,7 @@ export class ObtenerDetalleRegistroService {
     usuario: UsuarioConsultante,
     registroId: number,
   ): Promise<RegistroDetalleConsultaDto> {
-    if (!Number.isSafeInteger(registroId) || registroId <= 0) {
+    if (!esIdPersistente(registroId)) {
       throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
     }
 

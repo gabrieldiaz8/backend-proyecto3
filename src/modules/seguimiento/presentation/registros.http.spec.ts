@@ -168,23 +168,30 @@ describe('Registros HTTP', () => {
     expect(listarPorAlumno).not.toHaveBeenCalled();
   });
 
-  it.each(['abc', '0', '1.5', '-2', '', '9007199254740992', '5&alumno_id=6'])(
-    'rechaza el parámetro inválido %s',
-    async (valor) => {
-      await request(app.getHttpServer())
-        .get(`/api/registros?alumno_id=${valor}`)
-        .set('Authorization', `Bearer ${entrenador}`)
-        .expect(422)
-        .expect({ error: ERROR_VALIDACION_POR_DEFECTO });
-      expect(esAlumnoDe).not.toHaveBeenCalled();
-      expect(listarPorAlumno).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    'abc',
+    '0',
+    '1.5',
+    '-2',
+    '',
+    '2147483648',
+    '9007199254740992',
+    '5&alumno_id=6',
+  ])('rechaza el parámetro inválido %s', async (valor) => {
+    await request(app.getHttpServer())
+      .get(`/api/registros?alumno_id=${valor}`)
+      .set('Authorization', `Bearer ${entrenador}`)
+      .expect(422)
+      .expect({ error: ERROR_VALIDACION_POR_DEFECTO });
+    expect(esAlumnoDe).not.toHaveBeenCalled();
+    expect(listarPorAlumno).not.toHaveBeenCalled();
+  });
 
   it.each([
     '',
     '?alumno_id=99',
     '?alumno_id=abc',
+    '?alumno_id=2147483648',
     '?alumno_id=5&alumno_id=99',
     '?alumno_id%5Bid%5D=99',
   ])('el alumno consulta su propio historial con %s', async (consulta) => {

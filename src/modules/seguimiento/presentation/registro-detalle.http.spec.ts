@@ -278,21 +278,36 @@ describe('Detalle de registro HTTP', () => {
     esperarQueNoSeConsultenNombres();
   });
 
-  it.each(['0', '-1', '1.5', 'abc', '9007199254740992'])(
-    'devuelve 422 para el segmento inválido %s',
-    async (id) => {
-      await consultar(`/${id}`, propietario)
-        .expect(422)
-        .expect({ error: ERROR_VALIDACION_POR_DEFECTO });
-      expect(obtenerDetalle).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    '0',
+    '-1',
+    '1.5',
+    'abc',
+    '2147483648',
+    '9007199254740991',
+    '9007199254740992',
+  ])('devuelve 422 para el segmento inválido %s', async (id) => {
+    await consultar(`/${id}`, propietario)
+      .expect(422)
+      .expect({ error: ERROR_VALIDACION_POR_DEFECTO });
+    expect(obtenerDetalle).not.toHaveBeenCalled();
+  });
 
   it('devuelve 500 ante un fallo inesperado de Registro', async () => {
     obtenerDetalle.mockRejectedValue(new Error('falló la lectura de Registro'));
 
     await consultar('/12', propietario).expect(500);
     esperarQueNoSeConsultenNombres();
+  });
+
+  it('consulta el máximo identificador y devuelve 404 si no existe', async () => {
+    obtenerDetalle.mockResolvedValue(null);
+
+    await consultar('/2147483647', entrenador).expect(404, {
+      error: ERROR_REGISTRO_NO_EXISTE,
+    });
+    expect(obtenerDetalle).toHaveBeenCalledWith(2_147_483_647);
+    expect(esAlumnoDe).not.toHaveBeenCalled();
   });
 
   it('resuelve /abrir en el controlador estático del módulo registrado primero', async () => {

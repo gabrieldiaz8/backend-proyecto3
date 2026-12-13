@@ -14,7 +14,15 @@ import type { UsuarioConsultante } from './usuario-consultante.type';
 
 const ALUMNO: UsuarioConsultante = { rol: 'ALUMNO', alumnoId: 20 };
 const ENTRENADOR: UsuarioConsultante = { rol: 'ENTRENADOR', entrenadorId: 7 };
-const IDS_INVALIDOS = [0, -1, 1.5, NaN, Infinity];
+const IDS_INVALIDOS = [
+  0,
+  -1,
+  1.5,
+  NaN,
+  Infinity,
+  2_147_483_648,
+  Number.MAX_SAFE_INTEGER,
+];
 
 async function esperarErrorDominio(
   resultado: Promise<number>,
@@ -46,13 +54,18 @@ describe('ValidarAccesoAlumnoService', () => {
     },
   );
 
-  it('autoriza al entrenador y consulta primero el id del alumno', async () => {
-    esAlumnoDe.mockResolvedValue(true);
+  it.each([20, 2_147_483_647])(
+    'autoriza al entrenador y consulta primero el id del alumno %d',
+    async (alumnoId) => {
+      esAlumnoDe.mockResolvedValue(true);
 
-    await expect(servicio.resolverAlumnoId(ENTRENADOR, 20)).resolves.toBe(20);
-    expect(esAlumnoDe).toHaveBeenCalledTimes(1);
-    expect(esAlumnoDe).toHaveBeenCalledWith(20, 7);
-  });
+      await expect(
+        servicio.resolverAlumnoId(ENTRENADOR, alumnoId),
+      ).resolves.toBe(alumnoId);
+      expect(esAlumnoDe).toHaveBeenCalledTimes(1);
+      expect(esAlumnoDe).toHaveBeenCalledWith(alumnoId, 7);
+    },
+  );
 
   it.each(['ajeno', 'inexistente'])(
     'rechaza al entrenador cuando el alumno es %s',

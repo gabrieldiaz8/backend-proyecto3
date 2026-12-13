@@ -3,10 +3,12 @@ import {
   construirOpcionesDataSource,
   leerEntornoBaseDatos,
 } from '../modules/common/config/typeorm.config';
+import { EjercicioBanco } from '../modules/banco/infrastructure/entities/ejercicio-banco.entity';
 import { Alumno } from '../modules/identidad/infrastructure/entities/alumno.entity';
 import { Cuenta } from '../modules/identidad/infrastructure/entities/cuenta.entity';
 import { Entrenador } from '../modules/identidad/infrastructure/entities/entrenador.entity';
 import { HashService } from '../modules/identidad/infrastructure/security/hash.service';
+import { sembrarBanco } from './banco.seed';
 import { sembrarIdentidad } from './identidad.seed';
 
 type ErrorPostgres = Error & {
@@ -24,7 +26,7 @@ const crearDataSource = (): DataSource => {
 
   return new DataSource({
     ...construirOpcionesDataSource(entorno),
-    entities: [Entrenador, Alumno, Cuenta],
+    entities: [Entrenador, Alumno, Cuenta, EjercicioBanco],
     synchronize: false,
   });
 };
@@ -53,11 +55,14 @@ const main = async (): Promise<void> => {
     await dataSource.transaction(async (manager) => {
       await sembrarIdentidad(manager, new HashService());
 
+      const ejerciciosNuevos = await sembrarBanco(manager);
+      console.log(`Semilla del banco: ${ejerciciosNuevos} ejercicios nuevos.`);
+
       // Punto de extensión: al sumar una semilla de otra área, agregá también
       // sus entidades a la lista del DataSource de este archivo.
     });
 
-    console.log('Semilla de identidad completada.');
+    console.log('Semilla completada.');
   } catch (error) {
     const errorPostgres = error as ErrorPostgres;
 

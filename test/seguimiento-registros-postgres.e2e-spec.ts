@@ -44,6 +44,118 @@ describirPostgres('Historial y detalle con AppModule y PostgreSQL 16', () => {
       .auth(fixtures.tokens[usuario], { type: 'bearer' });
   }
 
+  it('reemplaza el máximo tras corregir por HTTP sin duplicar el registro ni cambiar el plan copiado', async () => {
+    const {
+      correccion: { rutinaId, diaId, ejercicioRutinaId },
+      hoy: fecha,
+      sentadillaId,
+    } = fixtures;
+    const alumno = 'alumnoCorreccion';
+    const ejercicio = { id: sentadillaId, nombre: 'Sentadilla' };
+    const plan = {
+      semana: 1,
+      rir: 2,
+      series: [
+        { numero: 1, repeticiones: 10 },
+        { numero: 2, repeticiones: 8 },
+      ],
+    };
+    const dia = { id: diaId, nombre: 'Fuerza' };
+    const ejercicioRegistrado = {
+      ejercicio_rutina_id: ejercicioRutinaId,
+      ejercicio,
+      observacion: null,
+      plan,
+    };
+    const abrir = () =>
+      http
+        .get(REGISTROS + '/abrir')
+        .query({ dia_id: diaId, fecha })
+        .auth(fixtures.tokens[alumno], { type: 'bearer' });
+    const seriesConMaximo = (peso: number) => [
+      { numero: 1, peso, repeticiones: 8 },
+      { numero: 2, peso: 30, repeticiones: 6 },
+    ];
+    const guardar = (peso: number) =>
+      http
+        .put(REGISTROS)
+        .auth(fixtures.tokens[alumno], { type: 'bearer' })
+        .send({
+          dia_id: diaId,
+          fecha,
+          ejercicios: [
+            {
+              ejercicio_rutina_id: ejercicioRutinaId,
+              series: seriesConMaximo(peso),
+            },
+          ],
+        });
+
+    await abrir().expect(200, {
+      registro_id: null,
+      dia,
+      fecha,
+      observacion_general: null,
+      ejercicios: [{ ...ejercicioRegistrado, ultima_carga: null, series: [] }],
+    });
+
+    const alta = await guardar(60).expect(201);
+    const cuerpo: unknown = alta.body;
+    if (
+      typeof cuerpo !== 'object' ||
+      cuerpo === null ||
+      !('registro_id' in cuerpo) ||
+      typeof cuerpo.registro_id !== 'number'
+    ) {
+      throw new Error('El alta no devolvió un identificador de registro.');
+    }
+    const id = cuerpo.registro_id;
+    expect(cuerpo).toEqual({
+      registro_id: id,
+      creado: true,
+      ejercicios_omitidos: [],
+    });
+
+    const rutinaNombre = 'Rutina de corrección';
+    const historial = [
+      { id, fecha, dia_nombre: dia.nombre, rutina_nombre: rutinaNombre },
+    ];
+    const comprobarLecturas = async (pesoMaximo: number) => {
+      await consultar(alumno).expect(200, historial);
+      await consultar(alumno, REGISTROS + '/' + id).expect(200, {
+        id,
+        dia,
+        fecha,
+        rutina_nombre: rutinaNombre,
+        observacion_general: null,
+        ejercicios: [
+          { ...ejercicioRegistrado, series: seriesConMaximo(pesoMaximo) },
+        ],
+      });
+      await consultar(alumno, '/api/progresion', {
+        ejercicio_id: ejercicio.id,
+      }).expect(200, {
+        ejercicio,
+        puntos: [{ fecha, peso_maximo: pesoMaximo }],
+      });
+    };
+
+    await comprobarLecturas(60);
+
+    // Cambiar el plan vigente permite detectar si el PUT vuelve a copiarlo.
+    await http
+      .put(`/api/rutinas/${rutinaId}/ejercicios/${ejercicioRutinaId}/semanas/1`)
+      .auth(fixtures.tokens.entrenadorA, { type: 'bearer' })
+      .send({ series: [{ repeticiones: 5 }] })
+      .expect(200);
+    await guardar(40).expect(200, {
+      registro_id: id,
+      creado: false,
+      ejercicios_omitidos: [],
+    });
+    await comprobarLecturas(40);
+  });
+
   it('US-18 lista el historial propio por fecha e id descendentes, incluso para días retirados y rutinas finalizadas', async () => {
     const {
       reciente,

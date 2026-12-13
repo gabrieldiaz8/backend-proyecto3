@@ -18,6 +18,7 @@ import {
   RutinaNoSePuedeAcortarPorRegistros,
   RutinaNoEsFutura,
   RutinaNoEsBorrador,
+  RutinaNoSePuedeEliminar,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
 import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
@@ -116,6 +117,30 @@ describe('Rutina', () => {
         ),
       ).toThrow(RutinaFinalizada);
     });
+  });
+
+  describe('asegurarEliminable', () => {
+    it('US-23: permite eliminar un borrador', () => {
+      expect(() => crearRutina().asegurarEliminable()).not.toThrow();
+    });
+
+    it.each([
+      ['futura', '2026-06-20'],
+      ['vigente', '2026-06-01'],
+      ['finalizada', '2026-05-01'],
+    ])(
+      'US-23: rechaza eliminar una rutina publicada %s',
+      (_situacion, inicio) => {
+        const error = capturarError(() =>
+          crearPublicada(inicio).asegurarEliminable(),
+        );
+
+        expect(error).toBeInstanceOf(RutinaNoSePuedeEliminar);
+        expect(error.message).toBe(
+          'Solo se puede eliminar una rutina en borrador.',
+        );
+      },
+    );
   });
 
   describe('cambiarDuracion', () => {

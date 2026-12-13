@@ -41,6 +41,14 @@ class RutinaRepositoryFalso extends RutinaRepository {
     return Promise.resolve({ ...rutina, id: RUTINA_ID } as RutinaGuardada);
   }
 
+  guardarVarias(): Promise<RutinaGuardada[]> {
+    return Promise.resolve([]);
+  }
+
+  eliminarBorrador(): Promise<void> {
+    return Promise.resolve();
+  }
+
   buscarPorId(): Promise<RutinaGuardada | null> {
     return Promise.resolve(null);
   }

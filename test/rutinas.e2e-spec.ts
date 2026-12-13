@@ -11,6 +11,7 @@ import {
   ERROR_SIN_PERMISO_ROL,
   ERROR_VALIDACION_POR_DEFECTO,
 } from '../src/modules/common/domain/mensajes-error';
+import { MENSAJE_SOLO_ELIMINAR_RUTINA_BORRADOR } from '../src/modules/planificacion/domain/errors/rutina.errors';
 import { configurarApp } from '../src/modules/common/http/configurar-app';
 import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
 import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
@@ -18,7 +19,11 @@ import { TokenService } from '../src/modules/identidad/infrastructure/security/t
 import { Reloj } from '../src/modules/common/domain/reloj';
 import { sumarDias } from '../src/modules/planificacion/domain/fecha-calendario';
 import { RutinaRepository } from '../src/modules/planificacion/domain/rutina.repository';
+import { DiaEntrenamiento } from '../src/modules/planificacion/infrastructure/entities/dia-entrenamiento.entity';
+import { EjercicioRutina } from '../src/modules/planificacion/infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
+import { SemanaRutina } from '../src/modules/planificacion/infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from '../src/modules/planificacion/infrastructure/entities/serie-planificada.entity';
 
 jest.setTimeout(30000);
 
@@ -32,6 +37,7 @@ describe('Rutinas (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
   let tokenEntrenador: string;
+  let tokenEntrenadorAjeno: string;
   let tokenAlumno: string;
   let idAlumnoPropio: number;
   let idAlumnoAjeno: number;
@@ -111,6 +117,11 @@ describe('Rutinas (e2e)', () => {
       sub: 900001,
       rol: 'ENTRENADOR',
       usuario_id: propio.idEntrenador,
+    });
+    tokenEntrenadorAjeno = tokenService.firmar({
+      sub: 900003,
+      rol: 'ENTRENADOR',
+      usuario_id: ajeno.idEntrenador,
     });
     tokenAlumno = tokenService.firmar({
       sub: 900002,
@@ -206,6 +217,106 @@ describe('Rutinas (e2e)', () => {
       .getRepository(Rutina)
       .findOneByOrFail({ id: rutinaId });
     expect(rutina.nombre).toBe('Hipertrofia 1');
+  });
+
+  it('US-23: elimina definitivamente un borrador propio y responde 204', async () => {
+    const creada = await post(crearCuerpo(), tokenEntrenador).expect(201);
+    const rutinaId = (creada.body as { id: number }).id;
+    const repositorioRutina = dataSource.getRepository(Rutina);
+    const rutina = await repositorioRutina.findOneByOrFail({ id: rutinaId });
+    const dia = await dataSource.getRepository(DiaEntrenamiento).save({
+      rutina,
+      nombre: 'Día A',
+      orden: 1,
+      eliminado: false,
+    });
+    const ejercicio = await dataSource.getRepository(EjercicioRutina).save({
+      dia,
+      ejercicioBancoId: 1,
+      orden: 1,
+      descansoSegundos: null,
+      indicaciones: null,
+      eliminado: false,
+    });
+    await dataSource.getRepository(SeriePlanificada).save({
+      ejercicio,
+      semana: 1,
+      numero: 1,
+      repeticiones: 10,
+    });
+    await dataSource.getRepository(SemanaRutina).save({
+      rutina,
+      numero: 1,
+      rir: 2,
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/api/rutinas/${rutinaId}`)
+      .set('Authorization', `Bearer ${tokenEntrenador}`)
+      .expect(204);
+
+    await expect(
+      repositorioRutina.findOneBy({ id: rutinaId }),
+    ).resolves.toBeNull();
+    await expect(
+      dataSource
+        .getRepository(DiaEntrenamiento)
+        .findBy({ rutina: { id: rutinaId } }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      dataSource
+        .getRepository(EjercicioRutina)
+        .findBy({ dia: { rutina: { id: rutinaId } } }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      dataSource
+        .getRepository(SeriePlanificada)
+        .findBy({ ejercicio: { dia: { rutina: { id: rutinaId } } } }),
+    ).resolves.toHaveLength(0);
+    await expect(
+      dataSource
+        .getRepository(SemanaRutina)
+        .findBy({ rutina: { id: rutinaId } }),
+    ).resolves.toHaveLength(0);
+  });
+
+  it('US-23: no elimina una rutina publicada', async () => {
+    const rutina = await dataSource.getRepository(Rutina).save({
+      alumnoId: idAlumnoPropio,
+      nombre: 'Publicada',
+      descripcion: null,
+      fechaInicio: '2026-12-12',
+      fechaInicioFijada: false,
+      duracionSemanas: 4,
+      estadoPublicacion: 'PUBLICADA',
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/api/rutinas/${rutina.id}`)
+      .set('Authorization', `Bearer ${tokenEntrenador}`)
+      .expect(422)
+      .expect({ error: MENSAJE_SOLO_ELIMINAR_RUTINA_BORRADOR });
+
+    await expect(
+      dataSource.getRepository(Rutina).findOneBy({ id: rutina.id }),
+    ).resolves.not.toBeNull();
+  });
+
+  it('US-23: no permite eliminar un borrador de otro entrenador', async () => {
+    const creada = await post(
+      crearCuerpo({ alumno_id: idAlumnoAjeno }),
+      tokenEntrenadorAjeno,
+    ).expect(201);
+    const rutinaId = (creada.body as { id: number }).id;
+
+    await request(app.getHttpServer())
+      .delete(`/api/rutinas/${rutinaId}`)
+      .set('Authorization', `Bearer ${tokenEntrenador}`)
+      .expect(403);
+
+    await expect(
+      dataSource.getRepository(Rutina).findOneBy({ id: rutinaId }),
+    ).resolves.not.toBeNull();
   });
 
   it('US-11: reajusta la futura automática y devuelve sus nuevas fechas', async () => {

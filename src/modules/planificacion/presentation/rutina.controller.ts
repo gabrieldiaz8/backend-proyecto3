@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -18,6 +19,7 @@ import {
   CrearRutinaUseCase,
 } from '../application/crear-rutina.use-case';
 import { CrearRutinaDto } from '../application/dto/crear-rutina.dto';
+import { EliminarBorradorRutinaUseCase } from '../application/eliminar-borrador-rutina.use-case';
 import { ModificarRutinaResponseDto } from '../application/dto/modificar-rutina-response.dto';
 import { RutinaCompletaDto } from '../application/dto/rutina-completa.dto';
 import { ObtenerRutinaUseCase } from '../application/obtener-rutina.use-case';
@@ -38,6 +40,7 @@ export class RutinaController {
     private readonly modificarRutinaUseCase: ModificarRutinaUseCase,
     private readonly publicarRutinaUseCase: PublicarRutinaUseCase,
     private readonly obtenerRutinaUseCase: ObtenerRutinaUseCase,
+    private readonly eliminarBorradorRutinaUseCase: EliminarBorradorRutinaUseCase,
   ) {}
 
   @Post()
@@ -132,6 +135,23 @@ export class RutinaController {
       entrenadorId,
       rutinaId: id,
       fechaInicio: dto.fecha_inicio,
+    });
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async eliminar(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+  ): Promise<void> {
+    const entrenadorId = usuario.entrenadorId;
+    if (entrenadorId === undefined) {
+      throw new DomainError('SIN_PERMISO', ERROR_SIN_PERMISO_ROL);
+    }
+
+    await this.eliminarBorradorRutinaUseCase.ejecutar({
+      entrenadorId,
+      rutinaId: idDeRuta(id),
     });
   }
 }

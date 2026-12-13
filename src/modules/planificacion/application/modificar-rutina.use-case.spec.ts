@@ -53,6 +53,7 @@ const crearCaso = (
     buscarPublicadasPorAlumno,
     guardar,
     guardarVarias,
+    eliminarBorrador: jest.fn(),
   } as unknown as RutinaRepository;
   const verificarPertenencia = jest
     .fn<Promise<boolean>, [number, number]>()

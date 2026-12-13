@@ -100,8 +100,20 @@ describe(AbrirRegistroUseCase.name, () => {
           series,
           observacion: 'Molestia',
         },
-        { ejercicioRutinaId: 32, ejercicioBancoId: 9, plan: PLAN, series },
-        { ejercicioRutinaId: 34, ejercicioBancoId: 11, plan: null, series },
+        {
+          ejercicioRutinaId: 32,
+          ejercicioBancoId: 9,
+          plan: PLAN,
+          series,
+          observacion: null,
+        },
+        {
+          ejercicioRutinaId: 34,
+          ejercicioBancoId: 11,
+          plan: null,
+          series,
+          observacion: null,
+        },
       ],
     });
     const nuevo = {

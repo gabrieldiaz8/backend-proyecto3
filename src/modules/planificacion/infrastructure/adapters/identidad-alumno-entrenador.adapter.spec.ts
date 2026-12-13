@@ -21,8 +21,25 @@ describe('IdentidadAlumnoEntrenadorAdapter', () => {
     },
   );
 
-  it.each([2_147_483_648, -2_147_483_649, 1e21])(
-    'US-05: trata el id fuera de rango %d como alumno inexistente',
+  it('delega el máximo identificador permitido', async () => {
+    const { adaptador, perteneceAlEntrenador } = crearEscenario(true);
+
+    expect(await adaptador.perteneceAlEntrenador(2_147_483_647, 10)).toBe(true);
+    expect(perteneceAlEntrenador).toHaveBeenCalledWith(2_147_483_647, 10);
+  });
+
+  it.each([
+    0,
+    -1,
+    1.5,
+    NaN,
+    Infinity,
+    -Infinity,
+    2_147_483_648,
+    -2_147_483_649,
+    1e21,
+  ])(
+    'US-05: trata el id inválido %d como alumno inexistente',
     async (alumnoId) => {
       const { adaptador, perteneceAlEntrenador } = crearEscenario(true);
 

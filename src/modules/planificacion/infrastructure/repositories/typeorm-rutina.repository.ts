@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { esIdPersistente } from '../../../common/domain/id-persistente';
 import { Rutina } from '../../domain/rutina';
 import {
   RutinaGuardada,
@@ -8,9 +9,6 @@ import {
 } from '../../domain/rutina.repository';
 import { Rutina as RutinaEntity } from '../entities/rutina.entity';
 import { RutinaMapper } from '../mappers/rutina.mapper';
-
-// Máximo del tipo integer de PostgreSQL, que es el de los ids.
-const MAX_ID = 2_147_483_647;
 
 // Toda la rutina: el mapper necesita días, ejercicios, series y semanas, y
 // guardar sin las series o semanas cargadas las borraría.
@@ -75,8 +73,7 @@ export class TypeOrmRutinaRepository extends RutinaRepository {
   }
 
   async buscarPorId(id: number): Promise<RutinaGuardada | null> {
-    // Un id fuera de rango no puede existir y haría fallar la consulta.
-    if (!Number.isInteger(id) || id < 1 || id > MAX_ID) {
+    if (!esIdPersistente(id)) {
       return null;
     }
 

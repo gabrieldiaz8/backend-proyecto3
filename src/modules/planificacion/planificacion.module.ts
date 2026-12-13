@@ -7,6 +7,7 @@ import { AgregarDiaUseCase } from './application/agregar-dia.use-case';
 import { AgregarEjercicioUseCase } from './application/agregar-ejercicio.use-case';
 import { ConfigurarRirUseCase } from './application/configurar-rir.use-case';
 import { ConfigurarSeriesUseCase } from './application/configurar-series.use-case';
+import { CopiarSemanaUseCase } from './application/copiar-semana.use-case';
 import { ConsultarMiRutinaUseCase } from './application/consultar-mi-rutina.use-case';
 import { CrearRutinaUseCase } from './application/crear-rutina.use-case';
 import { ModificarDiaUseCase } from './application/modificar-dia.use-case';
@@ -72,6 +73,7 @@ import { RutinaController } from './presentation/rutina.controller';
     ObtenerRutinaUseCase,
     ConfigurarSeriesUseCase,
     ConfigurarRirUseCase,
+    CopiarSemanaUseCase,
     NombresDiasService,
     { provide: EjercicioBancoPort, useClass: BancoEjercicioAdapter },
     { provide: RutinaRepository, useClass: TypeOrmRutinaRepository },

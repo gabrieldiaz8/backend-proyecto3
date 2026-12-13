@@ -16,6 +16,7 @@ import {
   RutinaFinalizada,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
+import { SinSemanaSiguiente } from './errors/configuracion-semanal.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
 import { DatosSemanaRutina, Semana, SemanaRutina } from './semana-rutina';
 import {
@@ -178,9 +179,7 @@ export class Rutina {
       throw new RutinaNoEsBorrador();
     }
 
-    const tieneEjercicios = this.dias.some(
-      (dia) => dia.ejercicios.length > 0,
-    );
+    const tieneEjercicios = this.dias.some((dia) => dia.ejercicios.length > 0);
     if (!tieneEjercicios) {
       throw new RutinaSinEjercicios();
     }
@@ -309,16 +308,39 @@ export class Rutina {
   configurarRir(semana: unknown, rir: unknown, hoy: string): void {
     this.asegurarEditable(hoy);
 
-    const { valor: numero } = this.semanaValida(semana);
-    const actual = this.semanasConfiguradas.find(
-      (semanaRutina) => semanaRutina.numero === numero,
+    this.semanasConfiguradas = this.conRirDeSemana(
+      this.semanaValida(semana).valor,
+      rir,
     );
-    const configurada = SemanaRutina.crear(numero, rir, actual?.id ?? null);
+  }
 
-    this.semanasConfiguradas = [
-      ...this.semanasConfiguradas.filter((actual) => actual.numero !== numero),
-      configurada,
-    ];
+  // US-08: las series de todos los ejercicios y el RIR de la semana de origen
+  // reemplazan los de la siguiente. Todo o nada: se arma la configuración
+  // nueva completa y recién después se asigna.
+  copiarSemanaASiguiente(semana: unknown, hoy: string): void {
+    this.asegurarEditable(hoy);
+
+    const origen = this.semanaValida(semana);
+    if (origen.valor === this.duracionSemanas.valor) {
+      throw new SinSemanaSiguiente();
+    }
+    const destino = this.semanaValida(origen.valor + 1);
+    const rir = this.rirDeSemana(origen.valor);
+    const tieneSemanaDestino = this.semanasConfiguradas.some(
+      ({ numero }) => numero === destino.valor,
+    );
+
+    const estructura = this.estructura.map((dia) =>
+      dia.eliminado ? dia : dia.conSemanaCopiada(origen, destino),
+    );
+    // Sin RIR en ninguna de las dos no hay nada que guardar para el destino.
+    const semanas =
+      rir === null && !tieneSemanaDestino
+        ? this.semanasConfiguradas
+        : this.conRirDeSemana(destino.valor, rir);
+
+    this.estructura = estructura;
+    this.semanasConfiguradas = semanas;
   }
 
   // Sin RIR configurado devuelve null, nunca un error.
@@ -390,6 +412,18 @@ export class Rutina {
 
   private semanaValida(semana: unknown): Semana {
     return Semana.crear(semana, this.duracionSemanas.valor);
+  }
+
+  // Semanas con el RIR fijado en la indicada; si ya existía, conserva su id.
+  private conRirDeSemana(numero: number, rir: unknown): SemanaRutina[] {
+    const actual = this.semanasConfiguradas.find(
+      (semanaRutina) => semanaRutina.numero === numero,
+    );
+
+    return [
+      ...this.semanasConfiguradas.filter((otra) => otra.numero !== numero),
+      SemanaRutina.crear(numero, rir, actual?.id ?? null),
+    ];
   }
 
   private buscarDia(diaId: number): DiaEntrenamiento {

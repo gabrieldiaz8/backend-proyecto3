@@ -8,6 +8,47 @@ import {
 import { sumarDias } from './fecha-calendario';
 
 export class VigenciaService {
+  recalcularRutinaFutura(
+    rutinaVigenteModificada: Rutina,
+    rutinasDelAlumno: readonly Rutina[],
+    hoy: string,
+  ): Rutina | null {
+    if (rutinaVigenteModificada.situacion(hoy) !== 'VIGENTE') {
+      return null;
+    }
+
+    const futura = rutinasDelAlumno.find(
+      (rutina) =>
+        rutina.id !== rutinaVigenteModificada.id &&
+        rutina.situacion(hoy) === 'FUTURA',
+    );
+    if (!futura || futura.fechaInicio === null) {
+      return null;
+    }
+
+    const fechaFinVigente = rutinaVigenteModificada.fechaFin();
+    if (fechaFinVigente === null) {
+      return null;
+    }
+
+    if (futura.fechaInicioFijada) {
+      if (fechaFinVigente >= futura.fechaInicio) {
+        throw new DuracionSuperponeConFuturaError();
+      }
+      return null;
+    }
+
+    const fechaPosteriorAlFin = sumarDias(fechaFinVigente, 1);
+    const nuevaFechaInicio =
+      fechaPosteriorAlFin < hoy ? hoy : fechaPosteriorAlFin;
+
+    if (nuevaFechaInicio === futura.fechaInicio) {
+      return null;
+    }
+
+    return futura.recalcularFechaInicio(nuevaFechaInicio, hoy);
+  }
+
   validarCambioDuracion(
     rutinaModificada: Rutina,
     rutinasDelAlumno: readonly Rutina[],

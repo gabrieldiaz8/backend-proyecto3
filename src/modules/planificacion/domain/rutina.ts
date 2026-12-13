@@ -290,6 +290,32 @@ export class Rutina {
     );
   }
 
+  // Reajusta una fecha propuesta por el sistema; no la marca como fijada.
+  recalcularFechaInicio(fechaInicio: string, hoy: string): Rutina {
+    if (this.situacion(hoy) !== 'FUTURA') {
+      throw new RutinaNoEsFutura();
+    }
+    if (this.fechaInicioFijada) {
+      throw new Error('No se puede recalcular una fecha fijada por el entrenador.');
+    }
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      false,
+      this.duracionSemanas,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+  }
+
   // Días de entrenamiento sin los eliminados y en orden.
   get dias(): readonly DiaEntrenamiento[] {
     return activosEnOrden(this.estructura);

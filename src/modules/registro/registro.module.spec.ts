@@ -4,7 +4,9 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { QueryFailedError } from 'typeorm';
 import { AppModule } from '../../app.module';
+import { Reloj, RelojFijo } from '../common/domain/reloj';
 import { configurarApp } from '../common/http/configurar-app';
 import { TokenService } from '../identidad/infrastructure/security/token.service';
 import { Rutina } from '../planificacion/infrastructure/entities/rutina.entity';
@@ -15,6 +17,12 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
   const buscarRutinas = jest.fn().mockResolvedValue([]);
   const buscarRegistros = jest.fn().mockResolvedValue([]);
   const buscarDetalle = jest.fn().mockResolvedValue(null);
+  const buscarRegistro = jest.fn();
+  const insertar = jest.fn();
+  const actualizar = jest.fn();
+  const transaccion = jest.fn(async (operacion) =>
+    operacion({ insert: insertar, update: actualizar }),
+  );
   const detalle = {
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
@@ -30,6 +38,8 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
         RegistroEntrenamientoEntity,
         {
           find: buscarRegistros,
+          findOne: buscarRegistro,
+          manager: { transaction: transaccion },
           createQueryBuilder: () => detalle,
         },
       ],
@@ -54,6 +64,8 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
           JWT_EXPIRES_IN: '1h',
         }),
       )
+      .overrideProvider(Reloj)
+      .useValue(new RelojFijo('2026-12-13'))
       .compile();
     app = modulo.createNestApplication<INestApplication<App>>();
     configurarApp(app);
@@ -62,6 +74,10 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
   });
 
   it('despacha abrir y PUT a Registro y listado y detalle a Seguimiento', async () => {
@@ -94,4 +110,86 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
     expect(buscarRegistros).toHaveBeenCalledTimes(1);
     expect(buscarDetalle).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['versión desactualizada', true, undefined, 409],
+    ['alta simultánea', false, 'UQ_4e32fa462d1c1d3eb464a710796', 409],
+    ['unicidad de una serie', false, 'UQ_707aba66fcc31f2fe694510ed18', 500],
+  ] as const)(
+    'responde %s con el estado esperado',
+    async (_, existente, constraint, estado) => {
+      const fecha = '2026-12-13';
+      buscarRutinas.mockResolvedValueOnce([
+        {
+          id: 7,
+          alumnoId: 3,
+          nombre: 'Rutina',
+          descripcion: null,
+          fechaInicio: fecha,
+          fechaInicioFijada: true,
+          duracionSemanas: 1,
+          estadoPublicacion: 'PUBLICADA',
+          semanas: [],
+          dias: [
+            {
+              id: 5,
+              nombre: 'Pierna',
+              orden: 1,
+              eliminado: false,
+              ejercicios: [],
+            },
+          ],
+        },
+      ]);
+      buscarRegistro.mockResolvedValueOnce(
+        existente
+          ? {
+              id: 10,
+              version: 1,
+              alumnoId: 3,
+              diaId: 5,
+              fecha,
+              observacionGeneral: null,
+              ejercicios: [],
+            }
+          : null,
+      );
+      if (existente) {
+        actualizar.mockResolvedValueOnce({ affected: 0 });
+      } else {
+        insertar.mockRejectedValueOnce(
+          new QueryFailedError(
+            'SQL privado',
+            [],
+            Object.assign(new Error('Detalle privado'), {
+              code: '23505',
+              constraint,
+            }),
+          ),
+        );
+      }
+
+      const token = app
+        .get(TokenService)
+        .firmar({ sub: 1, rol: 'ALUMNO', usuario_id: 3 });
+      const respuesta = await request(app.getHttpServer())
+        .put('/api/registros')
+        .auth(token, { type: 'bearer' })
+        .send({ dia_id: 5, fecha, ejercicios: [] })
+        .expect(estado);
+      if (estado === 409) {
+        expect(respuesta.body).toEqual({
+          error:
+            'El registro fue modificado por otra operación. Volvé a abrirlo antes de guardar.',
+        });
+      } else {
+        expect(respuesta.body).toEqual({
+          statusCode: 500,
+          message: 'Internal server error',
+        });
+      }
+      expect(transaccion).toHaveBeenCalledTimes(1);
+      expect(existente ? actualizar : insertar).toHaveBeenCalledTimes(1);
+    },
+  );
 });

@@ -800,7 +800,8 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
   it('rechaza la clave duplicada de alumno, día de entrenamiento y fecha', async () => {
     await repositorio.guardar(nuevoRegistro());
     await expect(repositorio.guardar(nuevoRegistro())).rejects.toMatchObject({
-      code: '23505',
+      name: 'RegistroYaCreadoError',
+      cause: { code: '23505', constraint: 'UQ_4e32fa462d1c1d3eb464a710796' },
     });
   });
 
@@ -1064,7 +1065,10 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       (resultado) => resultado.status === 'rejected',
     );
     expect(ganador).toBeDefined();
-    expect(conflicto?.reason).toMatchObject({ code: '23505' });
+    expect(conflicto?.reason).toMatchObject({
+      name: 'RegistroYaCreadoError',
+      cause: { code: '23505', constraint: 'UQ_4e32fa462d1c1d3eb464a710796' },
+    });
     const persistido = await buscar();
     expect(persistido).toEqual(ganador?.value);
     expect(persistido.version).toBe(1);
@@ -1259,16 +1263,12 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     await guardar().expect(401);
     await abrir(FECHA).auth(entrenador, { type: 'bearer' }).expect(403);
     await guardar().auth(entrenador, { type: 'bearer' }).expect(403);
-    await abrir('2024-03-01')
-      .auth(alumno, { type: 'bearer' })
-      .expect(422, {
-        error: 'No se puede registrar un entrenamiento con fecha futura.',
-      });
-    await abrir('2024-02-21')
-      .auth(alumno, { type: 'bearer' })
-      .expect(422, {
-        error: 'La fecha no corresponde al período de tu rutina.',
-      });
+    await abrir('2024-03-01').auth(alumno, { type: 'bearer' }).expect(422, {
+      error: 'No se puede registrar un entrenamiento con fecha futura.',
+    });
+    await abrir('2024-02-21').auth(alumno, { type: 'bearer' }).expect(422, {
+      error: 'La fecha no corresponde al período de tu rutina.',
+    });
     await guardar()
       .auth(alumno, { type: 'bearer' })
       .send({ dia_id: fixtures.dia.id, fecha: FECHA, ejercicios: null })

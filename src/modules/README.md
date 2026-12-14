@@ -3,7 +3,6 @@
 Esta es la estructura inicial acordada para el backend:
 
     src/
-    ├─ migrations/
     ├─ modules/
     │  ├─ common/
     │  ├─ identidad/

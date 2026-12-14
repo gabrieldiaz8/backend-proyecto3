@@ -14,7 +14,7 @@ import { SerieRealizadaEntity } from '../entities/serie-realizada.entity';
 import { RegistroEntrenamientoMapper } from '../mappers/registro-entrenamiento.mapper';
 
 const RELACIONES = { ejercicios: { series: true } };
-// Restricción de (alumno_id, dia_id, fecha) en la migración inicial de Registro.
+// Nombre de la restricción UNIQUE de (alumno_id, dia_id, fecha) en PostgreSQL.
 const UQ_REGISTRO_ALUMNO_DIA_FECHA = 'UQ_4e32fa462d1c1d3eb464a710796';
 
 @Injectable()

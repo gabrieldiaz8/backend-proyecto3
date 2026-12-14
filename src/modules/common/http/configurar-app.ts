@@ -23,6 +23,10 @@ const primerMensajeDeValidacion = (
 
 export const configurarApp = (app: INestApplication): void => {
   app.setGlobalPrefix('api');
+  const origenFrontend = process.env.FRONTEND_ORIGIN;
+  if (origenFrontend) {
+    app.enableCors({ origin: origenFrontend });
+  }
   app.useGlobalFilters(new DomainExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({

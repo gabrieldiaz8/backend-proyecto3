@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpStatus,
@@ -13,6 +14,8 @@ import { Roles } from '../../identidad/presentation/decorators/roles.decorator';
 import { UsuarioAutenticado } from '../../identidad/presentation/decorators/usuario-autenticado.decorator';
 import { AbrirRegistroUseCase } from '../application/abrir-registro.use-case';
 import { GuardarRegistroUseCase } from '../application/guardar-registro.use-case';
+import { RegistroYaCreadoError } from '../domain/errors/registro-ya-creado.error';
+import { ConflictoVersionRegistroEntrenamiento } from '../domain/registro-entrenamiento.repository';
 import { AbrirRegistroQueryDto } from './dto/abrir-registro-query.dto';
 import { GuardarRegistroBodyDto } from './dto/guardar-registro-body.dto';
 
@@ -67,7 +70,7 @@ export class RegistroController {
     @Body() cuerpo: GuardarRegistroBodyDto,
     @Res({ passthrough: true }) respuesta: Pick<Response, 'status'>,
   ) {
-    const guardado = await this.guardarRegistro.ejecutar(usuario, {
+    const solicitud = {
       diaId: cuerpo.dia_id,
       fecha: cuerpo.fecha,
       ...(cuerpo.observacion_general !== undefined && {
@@ -84,7 +87,20 @@ export class RegistroController {
           })),
         }),
       ),
-    });
+    };
+    const guardado = await this.guardarRegistro
+      .ejecutar(usuario, solicitud)
+      .catch((error: unknown) => {
+        if (
+          error instanceof ConflictoVersionRegistroEntrenamiento ||
+          error instanceof RegistroYaCreadoError
+        ) {
+          throw new ConflictException(
+            'El registro fue modificado por otra operación. Volvé a abrirlo antes de guardar.',
+          );
+        }
+        throw error;
+      });
 
     respuesta.status(guardado.creado ? HttpStatus.CREATED : HttpStatus.OK);
     return {

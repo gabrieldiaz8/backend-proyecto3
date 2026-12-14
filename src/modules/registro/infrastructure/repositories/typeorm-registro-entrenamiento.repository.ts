@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { RegistroYaCreadoError } from '../../domain/errors/registro-ya-creado.error';
 import type { RegistroEntrenamiento } from '../../domain/registro-entrenamiento';
 import {
   ConflictoVersionRegistroEntrenamiento,
@@ -13,6 +14,8 @@ import { SerieRealizadaEntity } from '../entities/serie-realizada.entity';
 import { RegistroEntrenamientoMapper } from '../mappers/registro-entrenamiento.mapper';
 
 const RELACIONES = { ejercicios: { series: true } };
+// Restricción de (alumno_id, dia_id, fecha) en la migración inicial de Registro.
+const UQ_REGISTRO_ALUMNO_DIA_FECHA = 'UQ_4e32fa462d1c1d3eb464a710796';
 
 @Injectable()
 export class TypeOrmRegistroEntrenamientoRepository extends RegistroEntrenamientoRepository {
@@ -44,7 +47,18 @@ export class TypeOrmRegistroEntrenamientoRepository extends RegistroEntrenamient
     return this.repositorio.manager.transaction(async (manager) => {
       let id: number;
       if (registro.id === null) {
-        id = await this.insertarRegistro(manager, entidad);
+        try {
+          id = await this.insertarRegistro(manager, entidad);
+        } catch (error) {
+          if (
+            error instanceof QueryFailedError &&
+            error.driverError.code === '23505' &&
+            error.driverError.constraint === UQ_REGISTRO_ALUMNO_DIA_FECHA
+          ) {
+            throw new RegistroYaCreadoError(error);
+          }
+          throw error;
+        }
       } else {
         id = registro.id;
         if (

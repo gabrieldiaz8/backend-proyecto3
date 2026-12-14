@@ -1,8 +1,5 @@
 export type TipoErrorDominio =
-  | 'NO_AUTENTICADO'
-  | 'SIN_PERMISO'
-  | 'NO_ENCONTRADO'
-  | 'VALIDACION';
+  'NO_AUTENTICADO' | 'SIN_PERMISO' | 'NO_ENCONTRADO' | 'VALIDACION';
 
 export class DomainError extends Error {
   constructor(

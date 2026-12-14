@@ -4,11 +4,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CrearCuentaFactory } from './application/crear-cuenta.factory';
-import { CrearCuentaUseCase } from './application/crear-cuenta.use-case';
+import { CrearCuentaUseCase } from './application/use-cases/crear-cuenta.use-case';
 import { CrearCuentaValidator } from './application/crear-cuenta.validator';
-import { AlumnosQueryService } from './application/alumnos-query.service';
-import { LoginUseCase } from './application/login.use-case';
-import { PertenenciaService } from './application/pertenencia.service';
+import { AlumnosQueryService } from './application/services/alumnos-query.service';
+import { LoginUseCase } from './application/use-cases/login.use-case';
+import { PertenenciaService } from './application/services/pertenencia.service';
 import { AlumnoRepository } from './domain/alumno.repository';
 import { CuentaRepository } from './domain/cuenta.repository';
 import { LoginRepository } from './domain/login.repository';
@@ -23,9 +23,9 @@ import {
   leerOpcionesJwt,
   TokenService,
 } from './infrastructure/security/token.service';
-import { AlumnosController } from './presentation/alumnos.controller';
-import { AuthController } from './presentation/auth.controller';
-import { CuentasController } from './presentation/cuentas.controller';
+import { AlumnosController } from './presentation/controllers/alumnos.controller';
+import { AuthController } from './presentation/controllers/auth.controller';
+import { CuentasController } from './presentation/controllers/cuentas.controller';
 import { RolesGuard } from './presentation/guards/roles.guard';
 import { TokenGuard } from './presentation/guards/token.guard';
 

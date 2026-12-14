@@ -1,4 +1,4 @@
-import type { RegistroDetalleDto } from '../../../registro/application/registro-lectura.dto';
+import type { RegistroDetalleDto } from '../../../registro/application/dto/registro-lectura.dto';
 import type { RegistroLecturaService } from '../../../registro/infrastructure/services/registro-lectura.service';
 import { RegistroLecturaAdapter } from './registro-lectura.adapter';
 

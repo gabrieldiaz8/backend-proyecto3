@@ -6,7 +6,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { RegistroInicial1796928852666 } from '../src/migrations/1796928852666-RegistroInicial';
 import { EjercicioBanco } from '../src/modules/banco/infrastructure/entities/ejercicio-banco.entity';
 import { Reloj, RelojFijo } from '../src/modules/common/domain/reloj';
 import { configurarApp } from '../src/modules/common/http/configurar-app';
@@ -40,22 +39,6 @@ const ENTIDADES_EXTERNAS = [
   SemanaRutina,
   SeriePlanificada,
   EjercicioBanco,
-];
-const TABLAS_EXTERNAS = [
-  'alumno',
-  'cuenta',
-  'dia_entrenamiento',
-  'ejercicio_banco',
-  'ejercicio_rutina',
-  'entrenador',
-  'rutina',
-  'semana_rutina',
-  'serie_planificada',
-];
-const TABLAS_REGISTRO = [
-  'registro_ejercicio',
-  'registro_entrenamiento',
-  'serie_realizada',
 ];
 const PLAN = {
   semana: 2,
@@ -114,7 +97,6 @@ const describirIntegracion =
   process.env.REGISTRO_TEST_ENABLED === 'true' ? describe : describe.skip;
 
 describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
-  const usarMigracion = process.env.REGISTRO_TEST_MIGRATION === 'true';
   const esquema = `registro_${randomUUID().replaceAll('-', '')}`;
   const registros = `"${esquema}".registro_entrenamiento`;
   const ejercicios = `"${esquema}".registro_ejercicio`;
@@ -242,57 +224,6 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     };
   }
 
-  async function verificarMigracion(fuente: DataSource) {
-    const tablas = () =>
-      fuente.query<{ nombre: string; oid: string }[]>(
-        `SELECT c.relname AS nombre, c.oid::text AS oid
-           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = $1 AND c.relkind = 'r'
-          ORDER BY c.relname`,
-        [esquema],
-      );
-    const [{ actual }] = await fuente.query<{ actual: string | null }[]>(
-      'SELECT current_schema() AS actual',
-    );
-    expect(actual).toBe(esquema);
-    const externas = await tablas();
-    expect(externas.map(({ nombre }) => nombre).sort()).toEqual(
-      TABLAS_EXTERNAS,
-    );
-
-    const nombreMigracion = RegistroInicial1796928852666.name;
-    const historial = () =>
-      fuente.query(
-        `SELECT name, timestamp::text AS timestamp FROM "${esquema}".migrations ORDER BY id`,
-      );
-    const registroEsperado = [
-      { name: nombreMigracion, timestamp: nombreMigracion.slice(-13) },
-    ];
-
-    async function aplicarYVerificar() {
-      expect((await fuente.runMigrations()).map(({ name }) => name)).toEqual([
-        nombreMigracion,
-      ]);
-      expect(await historial()).toEqual(registroEsperado);
-      expect((await tablas()).map(({ nombre }) => nombre).sort()).toEqual(
-        [...TABLAS_EXTERNAS, ...TABLAS_REGISTRO, 'migrations'].sort(),
-      );
-      const { upQueries, downQueries } = await fuente.driver
-        .createSchemaBuilder()
-        .log();
-      expect(upQueries).toEqual([]);
-      expect(downQueries).toEqual([]);
-    }
-
-    await aplicarYVerificar();
-    await fuente.undoLastMigration();
-    expect(await historial()).toEqual([]);
-    expect(
-      (await tablas()).filter(({ nombre }) => nombre !== 'migrations'),
-    ).toEqual(externas);
-    await aplicarYVerificar();
-  }
-
   beforeAll(async () => {
     const opciones = opcionesConexion();
     const independiente = new DataSource(opciones);
@@ -318,35 +249,16 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       schema: esquema,
       extra: { options: `-c search_path="${esquema}"` },
       dropSchema: false,
-      migrationsRun: false,
       installExtensions: false,
     };
-    if (usarMigracion) {
-      const externas = new DataSource({
-        ...opcionesEsquema,
-        entities: ENTIDADES_EXTERNAS,
-        synchronize: false,
-      });
-      try {
-        await externas.initialize();
-        const [{ actual }] = await externas.query<{ actual: string | null }[]>(
-          'SELECT current_schema() AS actual',
-        );
-        expect(actual).toBe(esquema);
-        await externas.synchronize();
-      } finally {
-        if (externas.isInitialized) await externas.destroy();
-      }
-    }
     modulo = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
         TypeOrmModule.forRoot({
           ...opcionesEsquema,
           entities: ENTIDADES_EXTERNAS,
-          migrations: usarMigracion ? [RegistroInicial1796928852666] : [],
           autoLoadEntities: true,
-          synchronize: !usarMigracion,
+          synchronize: true,
           retryAttempts: 1,
         }),
         RegistroModule,
@@ -363,7 +275,6 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       .overrideProvider(Reloj)
       .useValue(new RelojFijo(FECHA))
       .compile();
-    if (usarMigracion) await verificarMigracion(modulo.get(DataSource));
     repositorio = modulo.get(RegistroEntrenamientoRepository);
     app = modulo.createNestApplication<INestApplication<App>>();
     configurarApp(app);

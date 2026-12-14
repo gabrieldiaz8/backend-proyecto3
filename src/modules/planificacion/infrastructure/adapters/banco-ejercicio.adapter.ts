@@ -1,16 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { EjercicioBancoQueryService } from '../../../banco/application/ejercicio-banco-query.service';
+import { esIdPersistente } from '../../../common/domain/id-persistente';
 import {
   EjercicioBancoPort,
   EjercicioBancoResumen,
 } from '../../domain/ejercicio-banco.port';
-
-// Máximo del tipo integer de PostgreSQL, que es el de los ids.
-const MAX_ID = 2_147_483_647;
-
-// Un id fuera de rango no puede existir y haría fallar la consulta.
-const esIdValido = (id: number) =>
-  Number.isInteger(id) && id >= 1 && id <= MAX_ID;
 
 @Injectable()
 export class BancoEjercicioAdapter extends EjercicioBancoPort {
@@ -24,7 +18,7 @@ export class BancoEjercicioAdapter extends EjercicioBancoPort {
   }
 
   async buscarResumenes(ids: number[]): Promise<EjercicioBancoResumen[]> {
-    const validos = ids.filter(esIdValido);
+    const validos = ids.filter(esIdPersistente);
     if (validos.length === 0) {
       return [];
     }

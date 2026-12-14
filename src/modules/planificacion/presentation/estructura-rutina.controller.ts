@@ -23,6 +23,7 @@ import {
 } from '../application/agregar-ejercicio.use-case';
 import { ConfigurarRirUseCase } from '../application/configurar-rir.use-case';
 import { ConfigurarSeriesUseCase } from '../application/configurar-series.use-case';
+import { CopiarSemanaUseCase } from '../application/copiar-semana.use-case';
 import { AgregarDiaDto } from '../application/dto/agregar-dia.dto';
 import { AgregarEjercicioDto } from '../application/dto/agregar-ejercicio.dto';
 import { ConfigurarRirDto } from '../application/dto/configurar-rir.dto';
@@ -48,7 +49,8 @@ const semanaDeRuta = (valor: string): unknown =>
   /^\d+$/.test(valor) ? Number(valor) : valor;
 
 // Días de entrenamiento y ejercicios de una rutina (US-06), y sus series y RIR
-// por semana (US-07). El entrenador sale del token y el alumno, de la rutina.
+// por semana (US-07), con la copia de una semana a la siguiente (US-08). El
+// entrenador sale del token y el alumno, de la rutina.
 @Controller('rutinas/:id')
 @Roles('ENTRENADOR')
 export class EstructuraRutinaController {
@@ -61,6 +63,7 @@ export class EstructuraRutinaController {
     private readonly quitarEjercicioUseCase: QuitarEjercicioUseCase,
     private readonly configurarSeriesUseCase: ConfigurarSeriesUseCase,
     private readonly configurarRirUseCase: ConfigurarRirUseCase,
+    private readonly copiarSemanaUseCase: CopiarSemanaUseCase,
   ) {}
 
   @Post('dias')
@@ -191,6 +194,22 @@ export class EstructuraRutinaController {
       rutinaId: idDeRuta(id),
       semana: semanaDeRuta(semana),
       rir: dto.rir,
+    });
+  }
+
+  // Copia series y RIR de la semana a la siguiente y reemplaza lo que tuviera.
+  // No tiene cuerpo y responde 200 sin cuerpo.
+  @Post('semanas/:semana/copiar-a-siguiente')
+  @HttpCode(HttpStatus.OK)
+  async copiarSemana(
+    @UsuarioAutenticado() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+    @Param('semana') semana: string,
+  ): Promise<void> {
+    await this.copiarSemanaUseCase.ejecutar({
+      entrenadorId: entrenadorDe(usuario),
+      rutinaId: idDeRuta(id),
+      semana: semanaDeRuta(semana),
     });
   }
 }

@@ -17,8 +17,10 @@ import {
   RutinaNoEsBorrador,
   RutinaFinalizada,
   RutinaSinEjercicios,
+  RutinaNoSePuedeEliminar,
 } from './errors/rutina.errors';
 import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
+import { SinSemanaSiguiente } from './errors/configuracion-semanal.errors';
 import { diasEntre, sumarDias } from './fecha-calendario';
 import { DatosSemanaRutina, Semana, SemanaRutina } from './semana-rutina';
 import {
@@ -205,6 +207,12 @@ export class Rutina {
     );
   }
 
+  asegurarEliminable(): void {
+    if (this.estadoPublicacion !== 'BORRADOR') {
+      throw new RutinaNoSePuedeEliminar();
+    }
+  }
+
   modificarDatos(cambios: CambiosDatosRutina, hoy: string): Rutina {
     this.asegurarEditable(hoy);
 
@@ -282,6 +290,34 @@ export class Rutina {
       this.descripcion,
       fechaInicio,
       true,
+      this.duracionSemanas,
+      this.estadoPublicacion,
+      this.estructura,
+      this.semanasConfiguradas,
+    );
+  }
+
+  // Reajusta una fecha propuesta por el sistema; no la marca como fijada.
+  recalcularFechaInicio(fechaInicio: string, hoy: string): Rutina {
+    if (this.situacion(hoy) !== 'FUTURA') {
+      throw new RutinaNoEsFutura();
+    }
+    if (this.fechaInicioFijada) {
+      throw new Error(
+        'No se puede recalcular una fecha fijada por el entrenador.',
+      );
+    }
+    if (fechaInicio < hoy) {
+      throw new FechaInicioAnteriorAHoyError();
+    }
+
+    return new Rutina(
+      this.id,
+      this.alumnoId,
+      this.nombre,
+      this.descripcion,
+      fechaInicio,
+      false,
       this.duracionSemanas,
       this.estadoPublicacion,
       this.estructura,
@@ -399,16 +435,39 @@ export class Rutina {
   configurarRir(semana: unknown, rir: unknown, hoy: string): void {
     this.asegurarEditable(hoy);
 
-    const { valor: numero } = this.semanaValida(semana);
-    const actual = this.semanasConfiguradas.find(
-      (semanaRutina) => semanaRutina.numero === numero,
+    this.semanasConfiguradas = this.conRirDeSemana(
+      this.semanaValida(semana).valor,
+      rir,
     );
-    const configurada = SemanaRutina.crear(numero, rir, actual?.id ?? null);
+  }
 
-    this.semanasConfiguradas = [
-      ...this.semanasConfiguradas.filter((actual) => actual.numero !== numero),
-      configurada,
-    ];
+  // US-08: las series de todos los ejercicios y el RIR de la semana de origen
+  // reemplazan los de la siguiente. Todo o nada: se arma la configuración
+  // nueva completa y recién después se asigna.
+  copiarSemanaASiguiente(semana: unknown, hoy: string): void {
+    this.asegurarEditable(hoy);
+
+    const origen = this.semanaValida(semana);
+    if (origen.valor === this.duracionSemanas.valor) {
+      throw new SinSemanaSiguiente();
+    }
+    const destino = this.semanaValida(origen.valor + 1);
+    const rir = this.rirDeSemana(origen.valor);
+    const tieneSemanaDestino = this.semanasConfiguradas.some(
+      ({ numero }) => numero === destino.valor,
+    );
+
+    const estructura = this.estructura.map((dia) =>
+      dia.eliminado ? dia : dia.conSemanaCopiada(origen, destino),
+    );
+    // Sin RIR en ninguna de las dos no hay nada que guardar para el destino.
+    const semanas =
+      rir === null && !tieneSemanaDestino
+        ? this.semanasConfiguradas
+        : this.conRirDeSemana(destino.valor, rir);
+
+    this.estructura = estructura;
+    this.semanasConfiguradas = semanas;
   }
 
   // Sin RIR configurado devuelve null, nunca un error.
@@ -480,6 +539,18 @@ export class Rutina {
 
   private semanaValida(semana: unknown): Semana {
     return Semana.crear(semana, this.duracionSemanas.valor);
+  }
+
+  // Semanas con el RIR fijado en la indicada; si ya existía, conserva su id.
+  private conRirDeSemana(numero: number, rir: unknown): SemanaRutina[] {
+    const actual = this.semanasConfiguradas.find(
+      (semanaRutina) => semanaRutina.numero === numero,
+    );
+
+    return [
+      ...this.semanasConfiguradas.filter((otra) => otra.numero !== numero),
+      SemanaRutina.crear(numero, rir, actual?.id ?? null),
+    ];
   }
 
   private buscarDia(diaId: number): DiaEntrenamiento {

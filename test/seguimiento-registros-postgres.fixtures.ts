@@ -25,20 +25,28 @@ async function prepararUsuarios(app: INestApplication<App>, datos: DataSource) {
     { nombre: 'Entrenador A', apellido: 'Prueba' },
     { nombre: 'Entrenador B', apellido: 'Prueba' },
   ]);
-  const [alumnoA, alumnoB] = await datos.getRepository(Alumno).save([
-    {
-      nombre: 'Alumno A',
-      apellido: 'Prueba',
-      dni: '90000001',
-      entrenador: entrenadorA,
-    },
-    {
-      nombre: 'Alumno B',
-      apellido: 'Prueba',
-      dni: '90000002',
-      entrenador: entrenadorA,
-    },
-  ]);
+  const [alumnoA, alumnoB, alumnoCorreccion] = await datos
+    .getRepository(Alumno)
+    .save([
+      {
+        nombre: 'Alumno A',
+        apellido: 'Prueba',
+        dni: '90000001',
+        entrenador: entrenadorA,
+      },
+      {
+        nombre: 'Alumno B',
+        apellido: 'Prueba',
+        dni: '90000002',
+        entrenador: entrenadorA,
+      },
+      {
+        nombre: 'Alumno Corrección',
+        apellido: 'Prueba',
+        dni: '90000003',
+        entrenador: entrenadorA,
+      },
+    ]);
   const password = randomBytes(24).toString('hex');
   const contrasenaHash = await app.get(HashService).hashear(password);
   const cuentas = datos.getRepository(Cuenta);
@@ -88,9 +96,15 @@ async function prepararUsuarios(app: INestApplication<App>, datos: DataSource) {
   return {
     alumnoAId: alumnoA.id,
     alumnoBId: alumnoB.id,
+    alumnoCorreccionId: alumnoCorreccion.id,
     tokens: {
       alumnoA: await ingresar('alumno-a', null, alumnoA),
       alumnoB: await ingresar('alumno-b', null, alumnoB),
+      alumnoCorreccion: await ingresar(
+        'alumno-correccion',
+        null,
+        alumnoCorreccion,
+      ),
       entrenadorA: await ingresar('entrenador-a', entrenadorA, null),
       entrenadorB: await ingresar('entrenador-b', entrenadorB, null),
     },
@@ -125,9 +139,10 @@ export async function prepararFixturesHistorial(app: INestApplication<App>) {
     nombre: string,
     inicio: string,
     dias: { nombre: string; ejercicios: number[] }[],
+    alumnoId = usuarios.alumnoAId,
   ) {
     const borrador = Rutina.crearBorrador({
-      alumnoId: usuarios.alumnoAId,
+      alumnoId,
       nombre,
       duracionSemanas: 4,
     });
@@ -285,6 +300,19 @@ export async function prepararFixturesHistorial(app: INestApplication<App>) {
   if (!rutinaActual)
     throw new Error('No se pudo volver a leer la rutina de prueba.');
 
+  // La corrección usa un alumno sin registros para aislar su fecha y su plan.
+  const rutinaCorreccion = await crearRutina(
+    'Rutina de corrección',
+    hoy,
+    [{ nombre: 'Fuerza', ejercicios: [sentadilla.id] }],
+    usuarios.alumnoCorreccionId,
+  );
+  const diaCorreccion = rutinaCorreccion.dias[0];
+  const ejercicioCorreccionId = idGuardado(diaCorreccion.ejercicios[0]);
+  rutinaCorreccion.configurarRir(1, 2, hoy);
+  rutinaCorreccion.configurarSeries(ejercicioCorreccionId, 1, [10, 8], hoy);
+  await rutinas.guardar(rutinaCorreccion);
+
   return {
     ...usuarios,
     hoy,
@@ -300,5 +328,10 @@ export async function prepararFixturesHistorial(app: INestApplication<App>) {
     historico: { id: historico.registro.id, fecha: fechaAnterior },
     fuerza: { id: fuerza.registro.id, fecha: fechaEmpate },
     circuito: { id: circuito.registro.id, fecha: fechaEmpate },
+    correccion: {
+      rutinaId: rutinaCorreccion.id,
+      diaId: idGuardado(diaCorreccion),
+      ejercicioRutinaId: ejercicioCorreccionId,
+    },
   };
 }

@@ -85,6 +85,8 @@ const REMO = { id: 9, nombre: 'Remo', grupoMuscular: 'Espalda' };
 function preparar(hoy = HOY, rutinas: RutinaGuardada[] = []) {
   const repositorio: jest.Mocked<RutinaRepository> = {
     guardar: jest.fn(),
+    guardarVarias: jest.fn(),
+    eliminarBorrador: jest.fn(),
     buscarPorId: jest.fn(),
     buscarPorAlumno: jest.fn(),
     buscarPublicadasPorAlumno: jest.fn(),

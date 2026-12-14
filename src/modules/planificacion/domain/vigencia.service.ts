@@ -8,29 +8,48 @@ import {
 import { sumarDias } from './fecha-calendario';
 
 export class VigenciaService {
-  validarCambioDuracion(
-    rutinaModificada: Rutina,
+  recalcularRutinaFutura(
+    rutinaVigenteModificada: Rutina,
     rutinasDelAlumno: readonly Rutina[],
     hoy: string,
-  ): void {
-    if (rutinaModificada.situacion(hoy) !== 'VIGENTE') {
-      return;
-    }
-
-    const rutinaFutura = rutinasDelAlumno.find(
-      (rutina) =>
-        rutina.id !== rutinaModificada.id && rutina.situacion(hoy) === 'FUTURA',
+  ): Rutina | null {
+    const vigenteOriginal = rutinasDelAlumno.find(
+      (rutina) => rutina.id === rutinaVigenteModificada.id,
     );
-    const fechaFin = rutinaModificada.fechaFin();
-
-    if (
-      rutinaFutura?.fechaInicio !== null &&
-      rutinaFutura?.fechaInicio !== undefined &&
-      fechaFin !== null &&
-      fechaFin >= rutinaFutura.fechaInicio
-    ) {
-      throw new DuracionSuperponeConFuturaError();
+    if (!vigenteOriginal || vigenteOriginal.situacion(hoy) !== 'VIGENTE') {
+      return null;
     }
+
+    const futura = rutinasDelAlumno.find(
+      (rutina) =>
+        rutina.id !== rutinaVigenteModificada.id &&
+        rutina.situacion(hoy) === 'FUTURA',
+    );
+    if (!futura || futura.fechaInicio === null) {
+      return null;
+    }
+
+    const fechaFinVigente = rutinaVigenteModificada.fechaFin();
+    if (fechaFinVigente === null) {
+      return null;
+    }
+
+    if (futura.fechaInicioFijada) {
+      if (fechaFinVigente >= futura.fechaInicio) {
+        throw new DuracionSuperponeConFuturaError();
+      }
+      return null;
+    }
+
+    const fechaPosteriorAlFin = sumarDias(fechaFinVigente, 1);
+    const nuevaFechaInicio =
+      fechaPosteriorAlFin < hoy ? hoy : fechaPosteriorAlFin;
+
+    if (nuevaFechaInicio === futura.fechaInicio) {
+      return null;
+    }
+
+    return futura.recalcularFechaInicio(nuevaFechaInicio, hoy);
   }
 
   proponerFechaInicio(rutinas: readonly Rutina[], hoy: string): string {

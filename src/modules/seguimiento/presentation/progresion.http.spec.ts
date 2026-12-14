@@ -133,6 +133,7 @@ describe('Progresión HTTP', () => {
     it.each([
       'alumno_id=99',
       'alumno_id=abc',
+      'alumno_id=2147483648',
       'alumno_id=5&alumno_id=6',
       'alumno_id%5B%5D=99',
       'alumno_id=99&alumno_id%5B%5D=6',
@@ -172,6 +173,7 @@ describe('Progresión HTTP', () => {
 
     it.each([
       'alumno_id=abc',
+      'alumno_id=2147483648',
       'alumno_id=5&alumno_id=6',
       'alumno_id%5B%5D=5',
       'alumno_id=5&alumno_id%5B%5D=6',
@@ -256,6 +258,8 @@ describe('Progresión HTTP', () => {
       '',
       'ejercicio_id=abc',
       'ejercicio_id=8.5',
+      'ejercicio_id=2147483648',
+      'ejercicio_id=9007199254740991',
       'ejercicio_id=9007199254740992',
       'ejercicio_id=8&ejercicio_id=9',
       'ejercicio_id%5B%5D=8',
@@ -275,6 +279,16 @@ describe('Progresión HTTP', () => {
         esperarSinLecturas();
       },
     );
+
+    it('consulta el máximo ID admitido y devuelve 404 si no existe', async () => {
+      buscarPorIds.mockResolvedValue([]);
+      await request(app.getHttpServer())
+        .get(PROGRESION + '?ejercicio_id=2147483647')
+        .auth(alumno, { type: 'bearer' })
+        .expect(404, { error: ERROR_EJERCICIO_NO_EXISTE_EN_BANCO });
+      expect(obtenerPesos).toHaveBeenCalledWith(5, 2_147_483_647);
+      expect(buscarPorIds).toHaveBeenCalledWith([2_147_483_647]);
+    });
 
     it('aplica RN-18 sobre los pesos del alumno asociado y devuelve solo el contrato HTTP', async () => {
       obtenerPesos.mockResolvedValue([

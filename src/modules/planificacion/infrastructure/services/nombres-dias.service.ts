@@ -1,14 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { esIdPersistente } from '../../../common/domain/id-persistente';
 import type { NombreDiaDto } from '../../application/dto/nombre-dia.dto';
 import { DiaEntrenamiento } from '../entities/dia-entrenamiento.entity';
-
-// Máximo del tipo integer de PostgreSQL, que es el de los ids.
-const MAX_ID = 2_147_483_647;
-
-const esIdPosible = (id: number): boolean =>
-  Number.isInteger(id) && id >= 1 && id <= MAX_ID;
 
 /**
  * Lectura que Planificación expone a otros módulos (Seguimiento) para mostrar
@@ -27,7 +22,7 @@ export class NombresDiasService {
    */
   async obtenerNombresPorDiaIds(diaIds: number[]): Promise<NombreDiaDto[]> {
     // Un id fuera de rango no puede existir y haría fallar la consulta.
-    const ids = [...new Set(diaIds.filter(esIdPosible))];
+    const ids = [...new Set(diaIds.filter(esIdPersistente))];
     if (ids.length === 0) {
       return [];
     }

@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
 import { ERROR_VALIDACION_POR_DEFECTO } from '../../common/domain/mensajes-error';
+import { leerIdPersistente } from '../../common/http/leer-id-persistente';
 import { Roles } from '../../identidad/presentation/decorators/roles.decorator';
 import { UsuarioAutenticado } from '../../identidad/presentation/decorators/usuario-autenticado.decorator';
 import { ConsultarProgresionService } from '../application/consultar-progresion.service';
@@ -24,12 +25,8 @@ function leerId(
     return undefined;
   }
 
-  if (typeof valor !== 'string' || valor.length === 0 || /[^0-9]/.test(valor)) {
-    throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
-  }
-
-  const id = Number(valor);
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  const id = leerIdPersistente(valor);
+  if (id === null) {
     throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
   }
   return id;

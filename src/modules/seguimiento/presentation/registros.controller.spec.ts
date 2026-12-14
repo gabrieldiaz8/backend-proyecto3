@@ -36,6 +36,8 @@ const CONSULTAS_INVALIDAS: Record<string, unknown>[] = [
   { alumno_id: 'Infinity' },
   { alumno_id: '1e2' },
   { alumno_id: '0x14' },
+  { alumno_id: '2147483648' },
+  { alumno_id: '9007199254740991' },
   { alumno_id: '9007199254740992' },
   { alumno_id: ['20', '21'] },
   { alumno_id: ['20'] },
@@ -61,7 +63,7 @@ describe('RegistrosController', () => {
   it.each([
     ['20', 20],
     ['0020', 20],
-    ['9007199254740991', Number.MAX_SAFE_INTEGER],
+    ['2147483647', 2_147_483_647],
   ])('convierte el id decimal %s y lo delega', async (valor, id) => {
     await controlador.listar(ENTRENADOR, { alumno_id: valor });
     expect(listar).toHaveBeenCalledTimes(1);

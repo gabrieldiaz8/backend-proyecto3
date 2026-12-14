@@ -49,7 +49,16 @@ describe('ConsultarProgresionService', () => {
     expect(listarEjercicioIdsConPeso).not.toHaveBeenCalled();
   });
 
-  it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+  it.each([
+    0,
+    -1,
+    1.5,
+    NaN,
+    Infinity,
+    2_147_483_648,
+    Number.MAX_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])(
     'rechaza el id de ejercicio inválido %s antes de leer datos',
     async (id) => {
       await expect(servicio.consultar(ALUMNO, id)).rejects.toMatchObject({

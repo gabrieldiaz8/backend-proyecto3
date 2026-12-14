@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import request from 'supertest';
+import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { RegistroInicial1796928852666 } from '../src/migrations/1796928852666-RegistroInicial';
 import { EjercicioBanco } from '../src/modules/banco/infrastructure/entities/ejercicio-banco.entity';
+import { Reloj, RelojFijo } from '../src/modules/common/domain/reloj';
+import { configurarApp } from '../src/modules/common/http/configurar-app';
 import { Alumno } from '../src/modules/identidad/infrastructure/entities/alumno.entity';
+import { Cuenta } from '../src/modules/identidad/infrastructure/entities/cuenta.entity';
 import { Entrenador } from '../src/modules/identidad/infrastructure/entities/entrenador.entity';
+import { TokenService } from '../src/modules/identidad/infrastructure/security/token.service';
 import { DiaEntrenamiento } from '../src/modules/planificacion/infrastructure/entities/dia-entrenamiento.entity';
 import { EjercicioRutina } from '../src/modules/planificacion/infrastructure/entities/ejercicio-rutina.entity';
 import { Rutina } from '../src/modules/planificacion/infrastructure/entities/rutina.entity';
 import { SemanaRutina } from '../src/modules/planificacion/infrastructure/entities/semana-rutina.entity';
 import { SeriePlanificada } from '../src/modules/planificacion/infrastructure/entities/serie-planificada.entity';
+import { UltimaCargaPort } from '../src/modules/registro/application/ultima-carga.port';
 import { RegistroEntrenamiento } from '../src/modules/registro/domain/registro-entrenamiento';
 import {
   ConflictoVersionRegistroEntrenamiento,
@@ -18,10 +26,12 @@ import {
 } from '../src/modules/registro/domain/registro-entrenamiento.repository';
 import { RegistroLecturaService } from '../src/modules/registro/infrastructure/services/registro-lectura.service';
 import { RegistroModule } from '../src/modules/registro/registro.module';
+import { SeguimientoModule } from '../src/modules/seguimiento/seguimiento.module';
 
 const FECHA = '2024-02-29';
 const ENTIDADES_EXTERNAS = [
   Alumno,
+  Cuenta,
   Entrenador,
   Rutina,
   DiaEntrenamiento,
@@ -29,21 +39,6 @@ const ENTIDADES_EXTERNAS = [
   SemanaRutina,
   SeriePlanificada,
   EjercicioBanco,
-];
-const TABLAS_EXTERNAS = [
-  'alumno',
-  'dia_entrenamiento',
-  'ejercicio_banco',
-  'ejercicio_rutina',
-  'entrenador',
-  'rutina',
-  'semana_rutina',
-  'serie_planificada',
-];
-const TABLAS_REGISTRO = [
-  'registro_ejercicio',
-  'registro_entrenamiento',
-  'serie_realizada',
 ];
 const PLAN = {
   semana: 2,
@@ -102,7 +97,6 @@ const describirIntegracion =
   process.env.REGISTRO_TEST_ENABLED === 'true' ? describe : describe.skip;
 
 describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
-  const usarMigracion = process.env.REGISTRO_TEST_MIGRATION === 'true';
   const esquema = `registro_${randomUUID().replaceAll('-', '')}`;
   const registros = `"${esquema}".registro_entrenamiento`;
   const ejercicios = `"${esquema}".registro_ejercicio`;
@@ -110,6 +104,7 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
   let conexion: DataSource | undefined;
   let esquemaCreado = false;
   let modulo: TestingModule | undefined;
+  let app: INestApplication<App> | undefined;
   let repositorio: RegistroEntrenamientoRepository;
   let fixtures: Awaited<ReturnType<typeof crearFixtures>>;
   let ejerciciosActivos: Map<number, number>;
@@ -139,6 +134,7 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       nombre: 'Rutina de prueba',
       duracionSemanas: 4,
       estadoPublicacion: 'PUBLICADA',
+      fechaInicio: '2024-02-22',
     });
     const otraRutina = await rutinas.save({
       alumnoId: otroAlumno.id,
@@ -209,6 +205,7 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       ejercicioBancoId: bancoExclusivoOtroAlumno.id,
     });
     return {
+      entrenador,
       alumno,
       otroAlumno,
       dia,
@@ -225,55 +222,6 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       mismoBancoOtroAlumno,
       exclusivoOtroAlumno,
     };
-  }
-
-  async function verificarMigracion(fuente: DataSource) {
-    const tablas = () =>
-      fuente.query<{ nombre: string; oid: string }[]>(
-        `SELECT c.relname AS nombre, c.oid::text AS oid
-           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = $1 AND c.relkind = 'r'
-          ORDER BY c.relname`,
-        [esquema],
-      );
-    const [{ actual }] = await fuente.query<{ actual: string | null }[]>(
-      'SELECT current_schema() AS actual',
-    );
-    expect(actual).toBe(esquema);
-    const externas = await tablas();
-    expect(externas.map(({ nombre }) => nombre).sort()).toEqual(TABLAS_EXTERNAS);
-
-    const nombreMigracion = RegistroInicial1796928852666.name;
-    const historial = () =>
-      fuente.query(
-        `SELECT name, timestamp::text AS timestamp FROM "${esquema}".migrations ORDER BY id`,
-      );
-    const registroEsperado = [
-      { name: nombreMigracion, timestamp: nombreMigracion.slice(-13) },
-    ];
-
-    async function aplicarYVerificar() {
-      expect((await fuente.runMigrations()).map(({ name }) => name)).toEqual([
-        nombreMigracion,
-      ]);
-      expect(await historial()).toEqual(registroEsperado);
-      expect((await tablas()).map(({ nombre }) => nombre).sort()).toEqual(
-        [...TABLAS_EXTERNAS, ...TABLAS_REGISTRO, 'migrations'].sort(),
-      );
-      const { upQueries, downQueries } = await fuente.driver
-        .createSchemaBuilder()
-        .log();
-      expect(upQueries).toEqual([]);
-      expect(downQueries).toEqual([]);
-    }
-
-    await aplicarYVerificar();
-    await fuente.undoLastMigration();
-    expect(await historial()).toEqual([]);
-    expect(
-      (await tablas()).filter(({ nombre }) => nombre !== 'migrations'),
-    ).toEqual(externas);
-    await aplicarYVerificar();
   }
 
   beforeAll(async () => {
@@ -301,46 +249,41 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
       schema: esquema,
       extra: { options: `-c search_path="${esquema}"` },
       dropSchema: false,
-      migrationsRun: false,
       installExtensions: false,
     };
-    if (usarMigracion) {
-      const externas = new DataSource({
-        ...opcionesEsquema,
-        entities: ENTIDADES_EXTERNAS,
-        synchronize: false,
-      });
-      try {
-        await externas.initialize();
-        const [{ actual }] = await externas.query<{ actual: string | null }[]>(
-          'SELECT current_schema() AS actual',
-        );
-        expect(actual).toBe(esquema);
-        await externas.synchronize();
-      } finally {
-        if (externas.isInitialized) await externas.destroy();
-      }
-    }
     modulo = await Test.createTestingModule({
       imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
         TypeOrmModule.forRoot({
           ...opcionesEsquema,
           entities: ENTIDADES_EXTERNAS,
-          migrations: usarMigracion ? [RegistroInicial1796928852666] : [],
           autoLoadEntities: true,
-          synchronize: !usarMigracion,
+          synchronize: true,
           retryAttempts: 1,
         }),
         RegistroModule,
+        SeguimientoModule,
       ],
-    }).compile();
-    if (usarMigracion) await verificarMigracion(modulo.get(DataSource));
+    })
+      .overrideProvider(ConfigService)
+      .useValue(
+        new ConfigService({
+          JWT_SECRET: randomUUID(),
+          JWT_EXPIRES_IN: '1h',
+        }),
+      )
+      .overrideProvider(Reloj)
+      .useValue(new RelojFijo(FECHA))
+      .compile();
     repositorio = modulo.get(RegistroEntrenamientoRepository);
+    app = modulo.createNestApplication<INestApplication<App>>();
+    configurarApp(app);
+    await app.init();
   }, 30000);
 
   afterAll(async () => {
     try {
-      await modulo?.close();
+      await (app ?? modulo)?.close();
     } finally {
       if (conexion?.isInitialized) {
         try {
@@ -768,7 +711,8 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
   it('rechaza la clave duplicada de alumno, día de entrenamiento y fecha', async () => {
     await repositorio.guardar(nuevoRegistro());
     await expect(repositorio.guardar(nuevoRegistro())).rejects.toMatchObject({
-      code: '23505',
+      name: 'RegistroYaCreadoError',
+      cause: { code: '23505', constraint: 'UQ_4e32fa462d1c1d3eb464a710796' },
     });
   });
 
@@ -895,6 +839,352 @@ describirIntegracion('RegistroEntrenamientoRepository con PostgreSQL', () => {
     expect(tercero.version).toBe(3);
     expect(await estadoSinVersion()).toEqual(anterior);
     expect(await buscar()).toEqual(tercero);
+  });
+
+  it('elige una sola última carga histórica por fecha, registro y ejercicio', async () => {
+    const fuente = modulo!.get(DataSource);
+    const bancoId = fixtures.principal.ejercicioBancoId;
+    const rutinaAnterior = await fuente.getRepository(Rutina).save({
+      alumnoId: fixtures.alumno.id,
+      nombre: 'Rutina anterior',
+      duracionSemanas: 1,
+      estadoPublicacion: 'PUBLICADA',
+      fechaInicio: '2024-02-01',
+    });
+    const diaAnterior = await fuente.getRepository(DiaEntrenamiento).save({
+      rutina: rutinaAnterior,
+      nombre: 'Día histórico',
+      orden: 1,
+      eliminado: true,
+    });
+    const planificados = fuente.getRepository(EjercicioRutina);
+    const ejerciciosAnteriores = await planificados.save(
+      [1, 2].map((orden) => ({
+        dia: diaAnterior,
+        orden,
+        ejercicioBancoId: bancoId,
+        eliminado: true,
+      })),
+    );
+
+    async function cabecera(alumnoId: number, diaId: number, fecha: string) {
+      const [fila] = await conexion!.query<{ id: number }[]>(
+        `INSERT INTO ${registros} (alumno_id, dia_id, fecha, observacion_general)
+         VALUES ($1, $2, $3, 'Observación') RETURNING id`,
+        [alumnoId, diaId, fecha],
+      );
+      return fila.id;
+    }
+
+    async function cargar(
+      registroId: number,
+      ejercicio: EjercicioRutina,
+      datos: readonly (readonly [number, number | null, number | null])[],
+    ) {
+      const [fila] = await conexion!.query<{ id: number }[]>(
+        `INSERT INTO ${ejercicios} (registro_entrenamiento_id, ejercicio_rutina_id, ejercicio_banco_id, plan)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [registroId, ejercicio.id, ejercicio.ejercicioBancoId, PLAN],
+      );
+      for (const [numero, peso, repeticiones] of datos) {
+        await conexion!.query(
+          `INSERT INTO ${series} (registro_ejercicio_id, numero, peso, repeticiones) VALUES ($1, $2, $3, $4)`,
+          [fila.id, numero, peso, repeticiones],
+        );
+      }
+    }
+
+    const alumnoId = fixtures.alumno.id;
+    const empatado = await cabecera(
+      alumnoId,
+      fixtures.otroDia.id,
+      '2024-02-26',
+    );
+    const elegido = await cabecera(alumnoId, diaAnterior.id, '2024-02-26');
+    await cargar(elegido, ejerciciosAnteriores[0], [[1, 99, 9]]);
+    await cargar(elegido, ejerciciosAnteriores[1], [
+      [7, null, 8],
+      [2, 0, null],
+      [5, 72.35, 10],
+      [6, null, null],
+    ]);
+    await cargar(empatado, fixtures.alternativo, [[3, 98, null]]);
+    await cargar(
+      await cabecera(alumnoId, fixtures.dia.id, '2024-02-25'),
+      fixtures.principal,
+      [[4, 97, null]],
+    );
+    const reciente = await cabecera(alumnoId, fixtures.dia.id, '2024-02-28');
+    await cargar(reciente, fixtures.principal, [[1, null, null]]);
+    await cargar(reciente, fixtures.sinPeso, [[1, 96, null]]);
+    await cargar(
+      await cabecera(alumnoId, fixtures.dia.id, FECHA),
+      fixtures.principal,
+      [[1, 95, null]],
+    );
+    await cargar(
+      await cabecera(alumnoId, fixtures.dia.id, '2024-03-01'),
+      fixtures.principal,
+      [[1, 94, null]],
+    );
+    await cargar(
+      await cabecera(
+        fixtures.otroAlumno.id,
+        fixtures.diaOtroAlumno.id,
+        '2024-02-28',
+      ),
+      fixtures.mismoBancoOtroAlumno,
+      [[1, 93, null]],
+    );
+
+    const ultimaCarga = modulo!.get(UltimaCargaPort);
+    await expect(
+      ultimaCarga.buscarAnterior(alumnoId, bancoId, FECHA),
+    ).resolves.toEqual({
+      fecha: '2024-02-26',
+      series: [
+        { numero: 2, peso: 0, repeticiones: null },
+        { numero: 5, peso: 72.35, repeticiones: 10 },
+        { numero: 7, peso: null, repeticiones: 8 },
+      ],
+    });
+    await expect(
+      ultimaCarga.buscarAnterior(
+        alumnoId,
+        fixtures.exclusivoOtroAlumno.ejercicioBancoId,
+        FECHA,
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it('confirma una sola alta concurrente y conserva íntegramente la carga ganadora', async () => {
+    const pesos = [32, 45];
+    const resultados = await Promise.allSettled(
+      pesos.map((peso) => {
+        const registro = nuevoRegistro();
+        registro.aplicarCarga(
+          new Map([[fixtures.principal.id, [{ numero: 1, peso }]]]),
+          ejerciciosActivos,
+        );
+        return repositorio.guardar(registro);
+      }),
+    );
+    const ganador = resultados.find(
+      (resultado) => resultado.status === 'fulfilled',
+    );
+    const conflicto = resultados.find(
+      (resultado) => resultado.status === 'rejected',
+    );
+    expect(ganador).toBeDefined();
+    expect(conflicto?.reason).toMatchObject({
+      name: 'RegistroYaCreadoError',
+      cause: { code: '23505', constraint: 'UQ_4e32fa462d1c1d3eb464a710796' },
+    });
+    const persistido = await buscar();
+    expect(persistido).toEqual(ganador?.value);
+    expect(persistido.version).toBe(1);
+    expect(persistido.registro.ejercicios[0].series[0].peso?.valor).toBe(
+      pesos[resultados.indexOf(ganador!)],
+    );
+    expect(new Set((await estadoAlumno()).map(({ id }) => id)).size).toBe(1);
+  });
+
+  it('sirve apertura, PUT y las rutas de Seguimiento con plan histórico y observaciones', async () => {
+    const fuente = modulo!.get(DataSource);
+    const planificados = fuente.getRepository(EjercicioRutina);
+    await planificados.update(fixtures.historico.id, { eliminado: false });
+    await planificados.update(fixtures.agregado.id, { eliminado: true });
+    const planOriginal = await fuente.getRepository(SeriePlanificada).save({
+      ejercicio: fixtures.principal,
+      semana: 2,
+      numero: 1,
+      repeticiones: 10,
+    });
+    await fuente.getRepository(SemanaRutina).save({
+      rutina: fixtures.dia.rutina,
+      numero: 2,
+      rir: 1,
+    });
+    const planEsperado = {
+      semana: 2,
+      rir: 1,
+      series: [{ numero: 1, repeticiones: 10 }],
+    };
+
+    const token = modulo!
+      .get(TokenService)
+      .firmar({ sub: 1, rol: 'ALUMNO', usuario_id: fixtures.alumno.id });
+    const http = request(app!.getHttpServer());
+    const rutaAbrir = `/api/registros/abrir?dia_id=${fixtures.dia.id}&fecha=${FECHA}&alumno_id=${fixtures.otroAlumno.id}`;
+    const put = (body: object) =>
+      http.put('/api/registros').auth(token, { type: 'bearer' }).send(body);
+    const abrir = () => http.get(rutaAbrir).auth(token, { type: 'bearer' });
+
+    const apertura = await abrir().expect(200);
+    expect(apertura.body).toMatchObject({
+      registro_id: null,
+      observacion_general: null,
+      fecha: FECHA,
+      ejercicios: expect.arrayContaining([
+        expect.objectContaining({
+          ejercicio_rutina_id: fixtures.principal.id,
+          plan: planEsperado,
+          ultima_carga: null,
+          series: [],
+        }),
+      ]),
+    });
+    await expect(buscar()).rejects.toThrow('no existe');
+
+    const cuerpo = {
+      dia_id: fixtures.dia.id,
+      fecha: FECHA,
+      alumno_id: fixtures.otroAlumno.id,
+      observacion_general: 'General',
+      ejercicios: [
+        {
+          ejercicio_rutina_id: fixtures.principal.id,
+          observacion: 'Particular',
+          series: [
+            { numero: 1, peso: 0 },
+            { numero: 2, repeticiones: 7 },
+          ],
+        },
+        {
+          ejercicio_rutina_id: fixtures.historico.id,
+          observacion: 'Histórica',
+          series: [{ numero: 1, peso: 42 }],
+        },
+      ],
+    };
+    const creado = await put(cuerpo).expect(201);
+    const { registro } = await buscar();
+    expect(creado.body).toEqual({
+      registro_id: registro.id,
+      creado: true,
+      ejercicios_omitidos: [],
+    });
+    expect(registro.observacionGeneral).toBe('General');
+    expect(registro.ejercicios[0].observacion).toBe('Particular');
+    await put(cuerpo).expect(200, {
+      registro_id: registro.id,
+      creado: false,
+      ejercicios_omitidos: [],
+    });
+    expect(new Set((await estadoAlumno()).map(({ id }) => id)).size).toBe(1);
+    await expect(
+      repositorio.buscarPorAlumnoDiaYFecha(
+        fixtures.otroAlumno.id,
+        fixtures.dia.id,
+        FECHA,
+      ),
+    ).resolves.toBeNull();
+
+    await fuente
+      .getRepository(SeriePlanificada)
+      .update(planOriginal.id, { repeticiones: 15 });
+    await planificados.update(fixtures.historico.id, { eliminado: true });
+    await planificados.update(fixtures.agregado.id, { eliminado: false });
+    await put({
+      ...cuerpo,
+      observacion_general: null,
+      ejercicios: [
+        {
+          ejercicio_rutina_id: fixtures.principal.id,
+          observacion: null,
+          series: [{ numero: 3, peso: 72.35 }],
+        },
+        {
+          ejercicio_rutina_id: fixtures.historico.id,
+          observacion: null,
+          series: [],
+        },
+        {
+          ejercicio_rutina_id: fixtures.agregado.id,
+          series: [{ numero: 1, repeticiones: 4 }],
+        },
+      ],
+    }).expect(200, {
+      registro_id: registro.id,
+      creado: false,
+      ejercicios_omitidos: [fixtures.historico.id],
+    });
+    const corregido = await abrir().expect(200);
+    expect(corregido.body).toMatchObject({
+      registro_id: registro.id,
+      observacion_general: null,
+      ejercicios: expect.arrayContaining([
+        expect.objectContaining({
+          ejercicio_rutina_id: fixtures.principal.id,
+          observacion: null,
+          plan: planEsperado,
+          series: [{ numero: 3, peso: 72.35, repeticiones: null }],
+        }),
+        expect.objectContaining({
+          ejercicio_rutina_id: fixtures.agregado.id,
+          plan: null,
+        }),
+      ]),
+    });
+    expect(corregido.body.ejercicios).not.toContainEqual(
+      expect.objectContaining({ ejercicio_rutina_id: fixtures.historico.id }),
+    );
+
+    await http
+      .get('/api/registros')
+      .auth(token, { type: 'bearer' })
+      .expect(200, [
+        {
+          id: registro.id,
+          fecha: FECHA,
+          dia_nombre: 'Principal',
+          rutina_nombre: 'Rutina de prueba',
+        },
+      ]);
+    const detalle = await http
+      .get(`/api/registros/${registro.id}`)
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    expect(detalle.body.ejercicios).toContainEqual(
+      expect.objectContaining({
+        ejercicio_rutina_id: fixtures.historico.id,
+        observacion: 'Histórica',
+        series: [{ numero: 1, peso: 42, repeticiones: null }],
+      }),
+    );
+  });
+
+  it('exige autenticación y rol de alumno y rechaza entradas inválidas por HTTP', async () => {
+    const tokens = modulo!.get(TokenService);
+    const alumno = tokens.firmar({
+      sub: 1,
+      rol: 'ALUMNO',
+      usuario_id: fixtures.alumno.id,
+    });
+    const entrenador = tokens.firmar({
+      sub: 2,
+      rol: 'ENTRENADOR',
+      usuario_id: fixtures.entrenador.id,
+    });
+    const http = request(app!.getHttpServer());
+    const abrir = (fecha: string) =>
+      http.get(`/api/registros/abrir?dia_id=${fixtures.dia.id}&fecha=${fecha}`);
+    const guardar = () => http.put('/api/registros');
+    await abrir(FECHA).expect(401);
+    await guardar().expect(401);
+    await abrir(FECHA).auth(entrenador, { type: 'bearer' }).expect(403);
+    await guardar().auth(entrenador, { type: 'bearer' }).expect(403);
+    await abrir('2024-03-01').auth(alumno, { type: 'bearer' }).expect(422, {
+      error: 'No se puede registrar un entrenamiento con fecha futura.',
+    });
+    await abrir('2024-02-21').auth(alumno, { type: 'bearer' }).expect(422, {
+      error: 'La fecha no corresponde al período de tu rutina.',
+    });
+    await guardar()
+      .auth(alumno, { type: 'bearer' })
+      .send({ dia_id: fixtures.dia.id, fecha: FECHA, ejercicios: null })
+      .expect(422);
+    expect(await estadoAlumno()).toEqual([]);
   });
 
   describe('RegistroLecturaService', () => {

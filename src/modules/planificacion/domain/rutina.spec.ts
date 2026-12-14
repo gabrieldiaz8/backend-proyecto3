@@ -18,6 +18,7 @@ import {
   RutinaNoSePuedeAcortarPorRegistros,
   RutinaNoEsFutura,
   RutinaNoEsBorrador,
+  RutinaNoSePuedeEliminar,
   RutinaSinEjercicios,
 } from './errors/rutina.errors';
 import { FechaInicioAnteriorAHoyError } from './errors/vigencia.errors';
@@ -118,6 +119,30 @@ describe('Rutina', () => {
     });
   });
 
+  describe('asegurarEliminable', () => {
+    it('US-23: permite eliminar un borrador', () => {
+      expect(() => crearRutina().asegurarEliminable()).not.toThrow();
+    });
+
+    it.each([
+      ['futura', '2026-06-20'],
+      ['vigente', '2026-06-01'],
+      ['finalizada', '2026-05-01'],
+    ])(
+      'US-23: rechaza eliminar una rutina publicada %s',
+      (_situacion, inicio) => {
+        const error = capturarError(() =>
+          crearPublicada(inicio).asegurarEliminable(),
+        );
+
+        expect(error).toBeInstanceOf(RutinaNoSePuedeEliminar);
+        expect(error.message).toBe(
+          'Solo se puede eliminar una rutina en borrador.',
+        );
+      },
+    );
+  });
+
   describe('cambiarDuracion', () => {
     it('US-10: alarga la rutina y conserva sus datos y la fecha de inicio', () => {
       const original = crearPublicada('2026-06-01');
@@ -191,6 +216,30 @@ describe('Rutina', () => {
           '2026-06-15',
         ),
       ).toThrow(FechaInicioAnteriorAHoyError);
+    });
+  });
+
+  describe('recalcularFechaInicio', () => {
+    it('US-11: actualiza la fecha automática sin marcarla como fijada', () => {
+      const futura = crearPublicada('2026-06-20');
+
+      const reajustada = futura.recalcularFechaInicio(
+        '2026-06-29',
+        '2026-06-15',
+      );
+
+      expect(reajustada.fechaInicio).toBe('2026-06-29');
+      expect(reajustada.fechaInicioFijada).toBe(false);
+      expect(futura.fechaInicio).toBe('2026-06-20');
+    });
+
+    it('US-11: no recalcula una rutina que ya no es futura', () => {
+      expect(() =>
+        crearPublicada('2026-06-01').recalcularFechaInicio(
+          '2026-06-29',
+          '2026-06-15',
+        ),
+      ).toThrow(RutinaNoEsFutura);
     });
   });
 

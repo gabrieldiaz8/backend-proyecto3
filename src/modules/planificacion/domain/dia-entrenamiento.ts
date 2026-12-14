@@ -185,6 +185,23 @@ export class DiaEntrenamiento {
     );
   }
 
+  // US-08: las series de cada ejercicio activo en el origen reemplazan las
+  // del destino. Los ejercicios eliminados no se copian.
+  conSemanaCopiada(origen: Semana, destino: Semana): DiaEntrenamiento {
+    return this.conTodosLosEjercicios(
+      this.todosLosEjercicios.map((ejercicio) =>
+        ejercicio.eliminado
+          ? ejercicio
+          : ejercicio.conSeriesDeSemana(
+              destino,
+              ejercicio
+                .seriesDeSemana(origen.valor)
+                .map(({ repeticiones }) => repeticiones),
+            ),
+      ),
+    );
+  }
+
   // Incluye los ejercicios eliminados: tampoco conservan semanas sobrantes.
   sinSemanasPosteriores(semana: number): DiaEntrenamiento {
     return this.conTodosLosEjercicios(

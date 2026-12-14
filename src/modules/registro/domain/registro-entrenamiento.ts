@@ -30,13 +30,18 @@ export interface DatosReconstituirRegistroEntrenamiento extends DatosRegistroEnt
   ejercicios: readonly EjercicioRegistrado[];
 }
 
+interface ObservacionesCarga {
+  observacionGeneral?: string | null;
+  observacionesPorEjercicio?: ReadonlyMap<number, string | null>;
+}
+
 export class RegistroEntrenamiento {
   private constructor(
     public readonly id: number | null,
     public readonly alumnoId: number,
     public readonly diaId: number,
     public readonly fecha: FechaRegistro,
-    public readonly observacionGeneral: string | null,
+    private observacionGeneralRegistrada: string | null,
     private readonly ejerciciosRegistrados: Map<number, RegistroEjercicio>,
   ) {}
 
@@ -50,7 +55,7 @@ export class RegistroEntrenamiento {
       datos.alumnoId,
       datos.diaId,
       fecha,
-      datos.observacionGeneral ?? null,
+      datos.observacionGeneral || null,
       new Map(
         datos.ejercicios.map(
           ({ ejercicioRutinaId, ejercicioBancoId, plan }) => [
@@ -95,10 +100,16 @@ export class RegistroEntrenamiento {
     }));
   }
 
-  // Ambos mapas usan ejercicioRutinaId como clave. El de activos contiene ejercicioBancoId.
+  get observacionGeneral(): string | null {
+    return this.observacionGeneralRegistrada;
+  }
+
+  // Los mapas se indexan por ejercicioRutinaId. El de activos contiene ejercicioBancoId.
+  // Una observación ausente o vacía no aporta un cambio; null indica borrado.
   aplicarCarga(
     ejerciciosEnviados: ReadonlyMap<number, readonly DatosSerieRealizada[]>,
     ejerciciosActivos: ReadonlyMap<number, number>,
+    { observacionGeneral, observacionesPorEjercicio }: ObservacionesCarga = {},
   ): readonly number[] {
     const omitidos: number[] = [];
     const preparados: RegistroEjercicio[] = [];
@@ -129,6 +140,13 @@ export class RegistroEntrenamiento {
       } else {
         this.ejerciciosRegistrados.set(preparado.ejercicioRutinaId, preparado);
       }
+      (existente ?? preparado).corregirObservacion(
+        observacionesPorEjercicio?.get(preparado.ejercicioRutinaId),
+      );
+    }
+
+    if (observacionGeneral !== undefined && observacionGeneral !== '') {
+      this.observacionGeneralRegistrada = observacionGeneral;
     }
 
     return omitidos;

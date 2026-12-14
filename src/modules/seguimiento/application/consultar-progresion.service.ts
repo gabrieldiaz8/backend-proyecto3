@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../common/domain/domain.error';
+import { esIdPersistente } from '../../common/domain/id-persistente';
 import {
   ERROR_EJERCICIO_NO_EXISTE_EN_BANCO,
   ERROR_VALIDACION_POR_DEFECTO,
@@ -28,7 +29,7 @@ export class ConsultarProgresionService {
     ejercicioBancoId: number,
     alumnoIdSolicitado?: number,
   ): Promise<ProgresionConsultaDto> {
-    if (!Number.isSafeInteger(ejercicioBancoId) || ejercicioBancoId <= 0) {
+    if (!esIdPersistente(ejercicioBancoId)) {
       throw new DomainError('VALIDACION', ERROR_VALIDACION_POR_DEFECTO);
     }
 

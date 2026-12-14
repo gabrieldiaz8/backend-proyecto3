@@ -17,6 +17,20 @@ const RELACIONES = { ejercicios: { series: true } };
 // Nombre de la restricción UNIQUE de (alumno_id, dia_id, fecha) en PostgreSQL.
 const UQ_REGISTRO_ALUMNO_DIA_FECHA = 'UQ_4e32fa462d1c1d3eb464a710796';
 
+function esConflictoDeAlta(error: unknown): error is QueryFailedError {
+  if (!(error instanceof QueryFailedError)) return false;
+
+  const driverError: unknown = error.driverError;
+  return (
+    typeof driverError === 'object' &&
+    driverError !== null &&
+    'code' in driverError &&
+    driverError.code === '23505' &&
+    'constraint' in driverError &&
+    driverError.constraint === UQ_REGISTRO_ALUMNO_DIA_FECHA
+  );
+}
+
 @Injectable()
 export class TypeOrmRegistroEntrenamientoRepository extends RegistroEntrenamientoRepository {
   constructor(
@@ -50,11 +64,7 @@ export class TypeOrmRegistroEntrenamientoRepository extends RegistroEntrenamient
         try {
           id = await this.insertarRegistro(manager, entidad);
         } catch (error) {
-          if (
-            error instanceof QueryFailedError &&
-            error.driverError.code === '23505' &&
-            error.driverError.constraint === UQ_REGISTRO_ALUMNO_DIA_FECHA
-          ) {
+          if (esConflictoDeAlta(error)) {
             throw new RegistroYaCreadoError(error);
           }
           throw error;

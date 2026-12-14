@@ -43,8 +43,8 @@ type RequestPrueba = {
 
 interface OpcionesContexto {
   authorization?: string;
-  handler?: Function;
-  clase?: Function;
+  handler?: () => void;
+  clase?: new () => object;
   request?: RequestPrueba;
 }
 
@@ -69,16 +69,16 @@ const crearContexto = ({
 
 class ControladorPublico {
   @Public()
-  ruta() {}
+  ruta(this: void) {}
 }
 
 @Public()
 class ControladorPublicoEnClase {
-  ruta() {}
+  ruta(this: void) {}
 }
 
 class ControladorPrivado {
-  ruta() {}
+  ruta(this: void) {}
 }
 
 const crearGuard = (): TokenGuard =>

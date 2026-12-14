@@ -50,7 +50,10 @@ function guardado(version: number, ejercicios: RegistroEjercicioEntity[]) {
 describe(TypeOrmRegistroEntrenamientoRepository, () => {
   const manager = {
     insert: jest.fn(),
-    update: jest.fn(),
+    update: jest.fn<
+      Promise<{ affected: number }>,
+      [unknown, unknown, { version?: () => string } & Record<string, unknown>]
+    >(),
     delete: jest.fn(),
     find: jest.fn(),
     findOneOrFail: jest.fn(),
@@ -212,6 +215,7 @@ describe(TypeOrmRegistroEntrenamientoRepository, () => {
       version: 4,
     });
     expect(transaction).toHaveBeenCalledTimes(1);
+    const incremento = manager.update.mock.calls[0][2].version;
     expect(manager.update).toHaveBeenNthCalledWith(
       1,
       RegistroEntrenamientoEntity,
@@ -220,10 +224,9 @@ describe(TypeOrmRegistroEntrenamientoRepository, () => {
         id: 40,
         version: 3,
       },
-      { observacionGeneral: 'Entrenamiento', version: expect.any(Function) },
+      { observacionGeneral: 'Entrenamiento', version: incremento },
     );
-    const incremento = manager.update.mock.calls[0][2].version as () => string;
-    expect(incremento()).toBe('"version" + 1');
+    expect(incremento?.()).toBe('"version" + 1');
     expect(manager.find).toHaveBeenCalledWith(RegistroEjercicioEntity, {
       where: { registro: { id: 40 } },
       relations: { series: true },

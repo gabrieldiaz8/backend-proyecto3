@@ -80,19 +80,19 @@ function publicada(
 }
 
 describe(PlanificacionRegistroAdapter.name, () => {
-  const rutinas: jest.Mocked<RutinaRepository> = {
+  const rutinas = {
     buscarPublicadasPorAlumno: jest.fn(),
     buscarPorAlumno: jest.fn(),
     buscarPorId: jest.fn(),
     guardar: jest.fn(),
     guardarVarias: jest.fn(),
     eliminarBorrador: jest.fn(),
-  };
-  const ejerciciosBanco: jest.Mocked<EjercicioBancoRepository> = {
+  } satisfies jest.Mocked<RutinaRepository>;
+  const ejerciciosBanco = {
     obtenerPorIds: jest.fn(),
     buscar: jest.fn(),
     listarGruposMusculares: jest.fn(),
-  };
+  } satisfies jest.Mocked<EjercicioBancoRepository>;
   const adaptador = new PlanificacionRegistroAdapter(
     rutinas,
     new EjercicioBancoQueryService(ejerciciosBanco),
@@ -150,7 +150,7 @@ describe(PlanificacionRegistroAdapter.name, () => {
     expect(ejerciciosBanco.obtenerPorIds).toHaveBeenCalledWith([8, 9]);
   });
 
-  it.each([
+  it.each<[string, number, number | null, number[]]>([
     [INICIO, 1, 0, [10, 8]],
     ['2026-12-04', 1, 0, [10, 8]],
     ['2026-12-05', 2, 2, [6]],

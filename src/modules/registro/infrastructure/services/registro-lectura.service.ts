@@ -5,7 +5,7 @@ import type {
   PesoRegistradoDto,
   RegistroDetalleDto,
   RegistroResumenDto,
-} from '../../application/registro-lectura.dto';
+} from '../../application/dto/registro-lectura.dto';
 import { RegistroEntrenamientoEntity } from '../entities/registro-entrenamiento.entity';
 
 @Injectable()

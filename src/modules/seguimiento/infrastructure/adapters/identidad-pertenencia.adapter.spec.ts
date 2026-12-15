@@ -1,4 +1,4 @@
-import type { PertenenciaService } from '../../../identidad/application/pertenencia.service';
+import type { PertenenciaService } from '../../../identidad/application/services/pertenencia.service';
 import { IdentidadPertenenciaAdapter } from './identidad-pertenencia.adapter';
 
 describe('IdentidadPertenenciaAdapter', () => {

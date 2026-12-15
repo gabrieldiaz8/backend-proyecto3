@@ -1,4 +1,4 @@
-import { PertenenciaService } from '../../../identidad/application/pertenencia.service';
+import { PertenenciaService } from '../../../identidad/application/services/pertenencia.service';
 import { IdentidadAlumnoEntrenadorAdapter } from './identidad-alumno-entrenador.adapter';
 
 const crearEscenario = (pertenece: boolean) => {

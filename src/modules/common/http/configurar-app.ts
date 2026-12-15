@@ -35,8 +35,7 @@ export const configurarApp = (app: INestApplication): void => {
       exceptionFactory: (errores: ValidationError[]) =>
         new DomainError(
           'VALIDACION',
-          primerMensajeDeValidacion(errores) ??
-            ERROR_VALIDACION_POR_DEFECTO,
+          primerMensajeDeValidacion(errores) ?? ERROR_VALIDACION_POR_DEFECTO,
         ),
     }),
   );

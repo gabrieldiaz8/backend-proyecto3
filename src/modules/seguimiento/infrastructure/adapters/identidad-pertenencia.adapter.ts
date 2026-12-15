@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { PertenenciaService } from '../../../identidad/application/pertenencia.service';
+import { PertenenciaService } from '../../../identidad/application/services/pertenencia.service';
 import type { RelacionEntrenadorAlumnoPort } from '../../application/ports/relacion-entrenador-alumno.port';
 
 @Injectable()

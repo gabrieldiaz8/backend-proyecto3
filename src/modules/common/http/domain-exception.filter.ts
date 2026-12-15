@@ -5,10 +5,7 @@ import {
   HttpException,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import {
-  DomainError,
-  TipoErrorDominio,
-} from '../domain/domain.error';
+import { DomainError, TipoErrorDominio } from '../domain/domain.error';
 
 const ESTADO_POR_TIPO: Record<TipoErrorDominio, number> = {
   NO_AUTENTICADO: 401,

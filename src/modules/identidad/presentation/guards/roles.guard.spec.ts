@@ -29,8 +29,8 @@ type RequestPrueba = {
 };
 
 interface OpcionesContexto {
-  handler: Function;
-  clase: Function;
+  handler: () => void;
+  clase: new () => object;
   request?: RequestPrueba;
 }
 
@@ -59,41 +59,41 @@ const capturarError = (fn: () => unknown): DomainError => {
 };
 
 class ControladorSinRoles {
-  ruta() {}
+  ruta(this: void) {}
 }
 
 class ControladorEntrenador {
   @Roles('ENTRENADOR')
-  ruta() {}
+  ruta(this: void) {}
 }
 
 class ControladorVariosRoles {
   @Roles('ENTRENADOR', 'ALUMNO')
-  ruta() {}
+  ruta(this: void) {}
 }
 
 class ControladorListaVacia {
   @Roles()
-  ruta() {}
+  ruta(this: void) {}
 }
 
 @Public()
 class ControladorPublicoEnClase {
-  ruta() {}
+  ruta(this: void) {}
 }
 
 @Roles('ENTRENADOR')
 class ControladorClaseEntrenador {
-  ruta() {}
+  ruta(this: void) {}
 
   @Roles('ALUMNO')
-  rutaAlumno() {}
+  rutaAlumno(this: void) {}
 }
 
 @Roles('ENTRENADOR')
 class ControladorPublicoConRoles {
   @Public()
-  ruta() {}
+  ruta(this: void) {}
 }
 
 const crearGuard = (): RolesGuard => new RolesGuard(new Reflector());

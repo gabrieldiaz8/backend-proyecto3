@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { esIdPersistente } from '../../../common/domain/id-persistente';
-import { PertenenciaService } from '../../../identidad/application/pertenencia.service';
+import { PertenenciaService } from '../../../identidad/application/services/pertenencia.service';
 import { AlumnoEntrenadorPort } from '../../domain/alumno-entrenador.port';
 
 @Injectable()

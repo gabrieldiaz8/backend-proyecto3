@@ -126,7 +126,7 @@ export class RegistroEntrenamiento {
           ejercicioRutinaId,
           ejercicioBancoId,
           plan: null,
-          series: series.map(SerieRealizada.crear),
+          series: series.map((serie) => SerieRealizada.crear(serie)),
         }),
       );
     }

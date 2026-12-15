@@ -12,8 +12,8 @@ import {
 import type { Response } from 'express';
 import { Roles } from '../../identidad/presentation/decorators/roles.decorator';
 import { UsuarioAutenticado } from '../../identidad/presentation/decorators/usuario-autenticado.decorator';
-import { AbrirRegistroUseCase } from '../application/abrir-registro.use-case';
-import { GuardarRegistroUseCase } from '../application/guardar-registro.use-case';
+import { AbrirRegistroUseCase } from '../application/use-cases/abrir-registro.use-case';
+import { GuardarRegistroUseCase } from '../application/use-cases/guardar-registro.use-case';
 import { RegistroYaCreadoError } from '../domain/errors/registro-ya-creado.error';
 import { ConflictoVersionRegistroEntrenamiento } from '../domain/registro-entrenamiento.repository';
 import { AbrirRegistroQueryDto } from './dto/abrir-registro-query.dto';

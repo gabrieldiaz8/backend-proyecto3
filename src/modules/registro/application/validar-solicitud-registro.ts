@@ -6,7 +6,7 @@ import {
 import type { Reloj } from '../../common/domain/reloj';
 import type { RolCuenta } from '../../identidad/domain/cuenta';
 import { FechaRegistro } from '../domain/fecha-registro';
-import type { PlanificacionParaRegistro } from './planificacion-registro.port';
+import type { PlanificacionParaRegistro } from './ports/planificacion-registro.port';
 
 const ERRORES_PLANIFICACION = {
   DIA_AJENO_A_RUTINA_VIGENTE: 'El día no pertenece a tu rutina vigente.',

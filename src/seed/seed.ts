@@ -34,12 +34,9 @@ const crearDataSource = (): DataSource => {
 const mostrarErrorSeguro = (error: unknown): void => {
   const errorPostgres = error as ErrorPostgres;
   const codigo = errorPostgres.driverError?.code ?? 'desconocido';
-  const restriccion =
-    errorPostgres.driverError?.constraint ?? 'sin constraint';
+  const restriccion = errorPostgres.driverError?.constraint ?? 'sin constraint';
 
-  console.error(
-    `Falló la semilla. code=${codigo} constraint=${restriccion}`,
-  );
+  console.error(`Falló la semilla. code=${codigo} constraint=${restriccion}`);
 };
 
 const main = async (): Promise<void> => {
@@ -79,8 +76,7 @@ const main = async (): Promise<void> => {
 };
 
 void main().catch((error: unknown) => {
-  const mensaje =
-    error instanceof Error ? error.message : 'Error desconocido.';
+  const mensaje = error instanceof Error ? error.message : 'Error desconocido.';
   console.error(mensaje);
   process.exitCode = 1;
 });

@@ -1,5 +1,4 @@
-export const ERROR_CREDENCIALES_INVALIDAS =
-  'Correo o contraseña incorrectos.';
+export const ERROR_CREDENCIALES_INVALIDAS = 'Correo o contraseña incorrectos.';
 export const ERROR_SIN_ACCESO_AL_ALUMNO = 'No tenés acceso a este alumno.';
 export const ERROR_ALUMNO_NO_ENCONTRADO =
   'No encontramos un alumno con ese DNI.';

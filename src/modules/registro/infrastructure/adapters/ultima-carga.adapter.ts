@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { UltimaCargaDto } from '../../application/abrir-registro.dto';
-import { UltimaCargaPort } from '../../application/ultima-carga.port';
+import type { UltimaCargaDto } from '../../application/dto/abrir-registro.dto';
+import { UltimaCargaPort } from '../../application/ports/ultima-carga.port';
 import { RegistroEntrenamientoEntity } from '../entities/registro-entrenamiento.entity';
 
 interface FilaUltimaCarga {

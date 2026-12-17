@@ -98,7 +98,8 @@ describe('Entidades TypeORM de Registro', () => {
   ])('conserva la FK interna de %p', (entidad, columna, destino) => {
     const { foreignKeys } = dataSource.getMetadata(entidad);
     const clave = foreignKeys.find(
-      ({ columnNames }) => columnNames.length === 1 && columnNames[0] === columna,
+      ({ columnNames }) =>
+        columnNames.length === 1 && columnNames[0] === columna,
     );
 
     expect(clave?.referencedEntityMetadata.target).toBe(destino);

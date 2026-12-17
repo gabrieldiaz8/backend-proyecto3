@@ -15,7 +15,9 @@ const leerPuerto = (entorno: Entorno): number => {
   const valor = leerRequerida(entorno, 'DB_PORT');
   const puerto = Number.parseInt(valor, 10);
   if (!Number.isInteger(puerto)) {
-    throw new Error(`La variable de entorno DB_PORT debe ser un número entero.`);
+    throw new Error(
+      `La variable de entorno DB_PORT debe ser un número entero.`,
+    );
   }
   return puerto;
 };

@@ -1,11 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { DomainError } from '../../../common/domain/domain.error';
 import { ERROR_SESION_REQUERIDA } from '../../../common/domain/mensajes-error';
-import {
-  leerOpcionesJwt,
-  PayloadToken,
-  TokenService,
-} from './token.service';
+import { leerOpcionesJwt, PayloadToken, TokenService } from './token.service';
 
 const SECRETO = 'secreto-de-prueba';
 const PAYLOAD: PayloadToken = {
@@ -59,7 +55,9 @@ describe('TokenService', () => {
     const manipulado = `${token.slice(0, -1)}${token.endsWith('a') ? 'b' : 'a'}`;
 
     expect(() => servicio.verificar(manipulado)).toThrow(DomainError);
-    expect(() => servicio.verificar(manipulado)).toThrow(ERROR_SESION_REQUERIDA);
+    expect(() => servicio.verificar(manipulado)).toThrow(
+      ERROR_SESION_REQUERIDA,
+    );
   });
 
   it('rechaza un token firmado con otro secreto', () => {
@@ -97,7 +95,10 @@ describe('TokenService', () => {
     const servicio = new TokenService(jwt);
 
     const token = servicio.firmar(PAYLOAD);
-    const decodificado = jwt.decode(token) as Record<string, unknown>;
+    const decodificado = jwt.decode<unknown>(token);
+    if (typeof decodificado !== 'object' || decodificado === null) {
+      throw new Error('Se esperaba un objeto en el payload del token.');
+    }
 
     expect(Object.keys(decodificado).sort()).toEqual([
       'exp',

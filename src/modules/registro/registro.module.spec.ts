@@ -20,8 +20,10 @@ describe('Composición HTTP de Registro y Seguimiento', () => {
   const buscarRegistro = jest.fn();
   const insertar = jest.fn();
   const actualizar = jest.fn();
-  const transaccion = jest.fn(async (operacion) =>
-    operacion({ insert: insertar, update: actualizar }),
+  const manager = { insert: insertar, update: actualizar };
+  const transaccion = jest.fn(
+    (operacion: (gestor: typeof manager) => Promise<unknown>) =>
+      operacion(manager),
   );
   const detalle = {
     leftJoinAndSelect: jest.fn().mockReturnThis(),

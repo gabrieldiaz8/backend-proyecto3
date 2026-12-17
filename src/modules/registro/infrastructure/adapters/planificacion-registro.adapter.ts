@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { EjercicioBancoQueryService } from '../../../banco/application/ejercicio-banco-query.service';
 import { RutinaRepository } from '../../../planificacion/domain/rutina.repository';
-import { PlanificacionRegistroPort } from '../../application/planificacion-registro.port';
-import type { PlanificacionParaRegistro } from '../../application/planificacion-registro.port';
+import { PlanificacionRegistroPort } from '../../application/ports/planificacion-registro.port';
+import type { PlanificacionParaRegistro } from '../../application/ports/planificacion-registro.port';
 
 @Injectable()
 export class PlanificacionRegistroAdapter implements PlanificacionRegistroPort {

@@ -49,8 +49,7 @@ const crearDataSource = (): DataSource => {
 const mostrarErrorSeguro = (error: unknown): void => {
   const errorPostgres = error as ErrorPostgres;
   const codigo = errorPostgres.driverError?.code ?? 'desconocido';
-  const restriccion =
-    errorPostgres.driverError?.constraint ?? 'sin constraint';
+  const restriccion = errorPostgres.driverError?.constraint ?? 'sin constraint';
 
   const mensaje = error instanceof Error ? error.message : 'Error desconocido';
   const secreto = process.env.DB_PASSWORD;
@@ -98,8 +97,7 @@ const main = async (): Promise<void> => {
 };
 
 void main().catch((error: unknown) => {
-  const mensaje =
-    error instanceof Error ? error.message : 'Error desconocido.';
+  const mensaje = error instanceof Error ? error.message : 'Error desconocido.';
   console.error(mensaje);
   process.exitCode = 1;
 });

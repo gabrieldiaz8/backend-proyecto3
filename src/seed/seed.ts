@@ -10,6 +10,16 @@ import { Entrenador } from '../modules/identidad/infrastructure/entities/entrena
 import { HashService } from '../modules/identidad/infrastructure/security/hash.service';
 import { sembrarBanco } from './banco.seed';
 import { sembrarIdentidad } from './identidad.seed';
+import { DiaEntrenamiento } from '../modules/planificacion/infrastructure/entities/dia-entrenamiento.entity';
+import { EjercicioRutina } from '../modules/planificacion/infrastructure/entities/ejercicio-rutina.entity';
+import { Rutina } from '../modules/planificacion/infrastructure/entities/rutina.entity';
+import { SemanaRutina } from '../modules/planificacion/infrastructure/entities/semana-rutina.entity';
+import { SeriePlanificada } from '../modules/planificacion/infrastructure/entities/serie-planificada.entity';
+import { RegistroEntrenamientoEntity } from '../modules/registro/infrastructure/entities/registro-entrenamiento.entity';
+import { RegistroEjercicioEntity } from '../modules/registro/infrastructure/entities/registro-ejercicio.entity';
+import { SerieRealizadaEntity } from '../modules/registro/infrastructure/entities/serie-realizada.entity';
+import { sembrarPlanificacion } from './planificacion.seed';
+import { sembrarRegistros } from './registro.seed';
 
 type ErrorPostgres = Error & {
   driverError?: {
@@ -26,8 +36,13 @@ const crearDataSource = (): DataSource => {
 
   return new DataSource({
     ...construirOpcionesDataSource(entorno),
-    entities: [Entrenador, Alumno, Cuenta, EjercicioBanco],
+    entities: [
+      Entrenador, Alumno, Cuenta, EjercicioBanco,
+      Rutina, DiaEntrenamiento, EjercicioRutina, SemanaRutina, SeriePlanificada,
+      RegistroEntrenamientoEntity, RegistroEjercicioEntity, SerieRealizadaEntity,
+    ],
     synchronize: false,
+    ...(process.env.DB_SSL === 'true' ? { ssl: true } : {}),
   });
 };
 
@@ -37,14 +52,15 @@ const mostrarErrorSeguro = (error: unknown): void => {
   const restriccion =
     errorPostgres.driverError?.constraint ?? 'sin constraint';
 
-  console.error(
-    `Falló la semilla. code=${codigo} constraint=${restriccion}`,
-  );
+  const mensaje = error instanceof Error ? error.message : 'Error desconocido';
+  const secreto = process.env.DB_PASSWORD;
+  const seguro = secreto ? mensaje.replaceAll(secreto, '[oculto]') : mensaje;
+  console.error(`Falló la semilla: ${seguro} code=${codigo} constraint=${restriccion}`);
 };
 
 const main = async (): Promise<void> => {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('La semilla no se ejecuta con NODE_ENV=production.');
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
+    throw new Error('La semilla en producción requiere SEED_ALLOW_PRODUCTION=true.');
   }
 
   const dataSource = crearDataSource();
@@ -58,8 +74,11 @@ const main = async (): Promise<void> => {
       const ejerciciosNuevos = await sembrarBanco(manager);
       console.log(`Semilla del banco: ${ejerciciosNuevos} ejercicios nuevos.`);
 
-      // Punto de extensión: al sumar una semilla de otra área, agregá también
-      // sus entidades a la lista del DataSource de este archivo.
+      if (process.argv.includes('--demo')) {
+        const rutinas = await sembrarPlanificacion(manager);
+        const registros = await sembrarRegistros(manager, rutinas);
+        console.log(`Demostración: ${rutinas.length} rutinas publicadas nuevas y ${registros} registros nuevos.`);
+      }
     });
 
     console.log('Semilla completada.');
@@ -74,7 +93,7 @@ const main = async (): Promise<void> => {
 
     process.exitCode = 1;
   } finally {
-    await dataSource.destroy();
+    if (dataSource.isInitialized) await dataSource.destroy();
   }
 };
 
